@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { saveAs } from 'file-saver';
 import MarkdownRenderer from './MarkdownRenderer';
+import { FONT_MONO, FONT_SANS } from '../theme';
 
 interface Props {
   open: boolean;
@@ -106,29 +107,30 @@ export default function ExportDialog({ open, onClose, noteTitle, content, notePa
   <title>${escapeHtml(title)}</title>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 0 20px;
-      line-height: 1.6;
-      color: #333;
+      font-family: ${FONT_SANS};
+      font-size: 15px;
+      max-width: 780px;
+      margin: 48px auto;
+      padding: 0 24px;
+      line-height: 1.75;
+      color: #1f2328;
+      -webkit-font-smoothing: antialiased;
     }
-    h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; }
-    h1 { font-size: 2em; border-bottom: 1px solid #eee; padding-bottom: 0.3em; }
-    h2 { font-size: 1.5em; }
-    h3 { font-size: 1.25em; }
-    pre { background: #f6f8fa; padding: 16px; border-radius: 6px; overflow-x: auto; }
-    code { background: #f6f8fa; padding: 0.2em 0.4em; border-radius: 3px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 0.9em; }
-    pre code { background: none; padding: 0; }
-    blockquote { border-left: 4px solid #ddd; margin: 0; padding-left: 16px; color: #666; }
-    img { max-width: 100%; height: auto; }
-    table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-    th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
-    th { background: #f6f8fa; }
-    a { color: #0366d6; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    hr { border: none; border-top: 1px solid #eee; margin: 2em 0; }
-    .MuiChip-root { display: inline-block; padding: 2px 8px; margin: 2px; border-radius: 16px; background: #e0e0e0; font-size: 0.8em; }
+    h1, h2, h3, h4, h5, h6 { margin-top: 1.6em; margin-bottom: 0.5em; letter-spacing: -0.02em; }
+    h1 { font-size: 1.85em; font-weight: 700; line-height: 1.3; }
+    h2 { font-size: 1.45em; font-weight: 650; line-height: 1.35; }
+    h3 { font-size: 1.2em; font-weight: 600; line-height: 1.4; }
+    pre { background: #f8f9fa; border: 1px solid rgba(15, 23, 42, 0.08); padding: 14px 16px; border-radius: 8px; overflow-x: auto; }
+    code { background: rgba(15, 23, 42, 0.05); color: #c43e52; padding: 0.15em 0.38em; border-radius: 4px; font-family: ${FONT_MONO}; font-size: 0.86em; }
+    pre code { background: none; color: inherit; padding: 0; }
+    blockquote { border-left: 3px solid rgba(15, 23, 42, 0.14); margin: 1.2em 0; padding-left: 16px; color: #59636e; }
+    img { max-width: 100%; height: auto; border-radius: 6px; }
+    table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: 0.92em; }
+    th, td { border: 1px solid rgba(15, 23, 42, 0.1); padding: 8px 12px; text-align: left; }
+    th { background: #f8f9fa; font-weight: 600; }
+    a { color: #2383e2; text-decoration: underline; text-underline-offset: 2px; }
+    hr { border: none; border-top: 1px solid rgba(15, 23, 42, 0.08); margin: 2em 0; }
+    .MuiChip-root { display: inline-block; padding: 2px 8px; margin: 2px; border-radius: 6px; background: rgba(15, 23, 42, 0.06); font-size: 0.75rem; }
     @media print {
       body { max-width: none; margin: 0; padding: 20px; }
       img { max-width: 100%; page-break-inside: avoid; }

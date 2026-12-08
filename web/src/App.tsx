@@ -38,7 +38,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function App() {
   const { checkAuth } = useAuthStore();
-  const { themeMode, primaryColor } = useSettingsStore();
+  const { themeMode, primaryColor, editorFontFamily, editorFontSize } = useSettingsStore();
   const { siteName, loadSiteSettings } = useSiteStore();
   const [systemDark, setSystemDark] = useState(
     window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -67,7 +67,10 @@ function App() {
     return themeMode;
   }, [themeMode, systemDark]);
 
-  const theme = useMemo(() => getTheme(effectiveMode, primaryColor), [effectiveMode, primaryColor]);
+  const theme = useMemo(
+    () => getTheme(effectiveMode, primaryColor, editorFontFamily, editorFontSize),
+    [effectiveMode, primaryColor, editorFontFamily, editorFontSize],
+  );
 
   return (
     <ThemeProvider theme={theme}>

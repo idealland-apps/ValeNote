@@ -198,7 +198,7 @@ function VersionHistoryForm({ open, onClose, notePath, onRestore }: Props) {
                   p: 2,
                   bgcolor: 'action.hover',
                   borderRadius: 1,
-                  fontFamily: 'monospace',
+                  fontFamily: 'var(--vn-font-mono)',
                   fontSize: '0.875rem',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-all',

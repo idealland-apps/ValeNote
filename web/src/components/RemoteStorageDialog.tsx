@@ -181,24 +181,24 @@ export default function RemoteStorageDialog({ open, onClose }: Props) {
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-              <CircularProgress />
+              <CircularProgress size={24} />
             </Box>
           ) : (
-            <List>
-              {storages.map((storage) => (
-                <ListItem key={storage.id}>
+            <List disablePadding>
+              {storages.map((storage, index) => (
+                <ListItem key={storage.id} divider={index < storages.length - 1} sx={{ px: 0, py: 1.25, pr: 20 }}>
                   <ListItemText
                     primary={
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        {storage.name}
-                        <Chip label={storage.type.toUpperCase()} size="small" />
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{storage.name}</Typography>
+                        <Chip label={storage.type.toUpperCase()} size="small" variant="outlined" />
                         {storage.enabled ? (
                           <Chip label="Auto" size="small" color="primary" variant="outlined" />
                         ) : (
                           <Chip label="Manual" size="small" variant="outlined" />
                         )}
-                        {storage.last_sync_status === 'success' && <CheckIcon color="success" fontSize="small" />}
-                        {storage.last_sync_status === 'failed' && <ErrorIcon color="error" fontSize="small" />}
+                        {storage.last_sync_status === 'success' && <CheckIcon color="success" sx={{ fontSize: 16 }} />}
+                        {storage.last_sync_status === 'failed' && <ErrorIcon color="error" sx={{ fontSize: 16 }} />}
                       </Box>
                     }
                     secondary={
@@ -207,37 +207,37 @@ export default function RemoteStorageDialog({ open, onClose }: Props) {
                         : 'Never synced'
                     }
                   />
-                  <ListItemSecondaryAction>
+                  <ListItemSecondaryAction sx={{ right: 0, display: 'flex', alignItems: 'center', gap: 0.25 }}>
                     <Tooltip title="Test Connection">
-                      <IconButton onClick={() => handleTest(storage.id)} disabled={testing === storage.id}>
-                        {testing === storage.id ? <CircularProgress size={20} /> : <TestIcon />}
+                      <IconButton size="small" onClick={() => handleTest(storage.id)} disabled={testing === storage.id} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                        {testing === storage.id ? <CircularProgress size={16} /> : <TestIcon sx={{ fontSize: 18 }} />}
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Sync Now">
-                      <IconButton onClick={() => handleSync(storage.id)} disabled={syncing === storage.id}>
-                        {syncing === storage.id ? <CircularProgress size={20} /> : <SyncIcon />}
+                      <IconButton size="small" onClick={() => handleSync(storage.id)} disabled={syncing === storage.id} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                        {syncing === storage.id ? <CircularProgress size={16} /> : <SyncIcon sx={{ fontSize: 18 }} />}
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Sync History">
-                      <IconButton onClick={() => handleShowHistory(storage)}>
-                        <HistoryIcon />
+                      <IconButton size="small" onClick={() => handleShowHistory(storage)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                        <HistoryIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Edit">
-                      <IconButton onClick={() => setEditing(storage)}>
-                        <EditIcon />
+                      <IconButton size="small" onClick={() => setEditing(storage)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                        <EditIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
-                      <IconButton onClick={() => setDeleteConfirm({ open: true, storage })} color="error">
-                        <DeleteIcon />
+                      <IconButton size="small" onClick={() => setDeleteConfirm({ open: true, storage })} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                        <DeleteIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Tooltip>
                   </ListItemSecondaryAction>
                 </ListItem>
               ))}
               {storages.length === 0 && (
-                <Typography color="text.secondary" sx={{ p: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
                   No remote storage configured
                 </Typography>
               )}

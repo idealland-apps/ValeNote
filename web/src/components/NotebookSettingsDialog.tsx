@@ -128,7 +128,7 @@ export default function NotebookSettingsDialog({ open, onClose, notebook, onSave
                   variant="body2"
                   sx={{
                     flex: 1,
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--vn-font-mono)',
                     wordBreak: 'break-all',
                     color: 'primary.main',
                   }}

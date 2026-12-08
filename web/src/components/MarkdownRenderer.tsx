@@ -87,19 +87,98 @@ function parseYaml(yaml: string): Frontmatter | null {
 const markdownStyles = {
   wordBreak: 'break-word',
   overflowWrap: 'anywhere',
-  '& h1': { fontSize: '2em', fontWeight: 'bold', mt: 2, mb: 1, borderBottom: '1px solid', borderColor: 'divider', pb: 1 },
-  '& h2': { fontSize: '1.5em', fontWeight: 'bold', mt: 2, mb: 1, borderBottom: '1px solid', borderColor: 'divider', pb: 0.5 },
-  '& h3': { fontSize: '1.25em', fontWeight: 'bold', mt: 2, mb: 1 },
-  '& p': { mb: 1.5, lineHeight: 1.7 },
-  '& code': { bgcolor: 'action.hover', px: 0.5, borderRadius: 0.5, fontFamily: 'monospace', fontSize: '0.9em' },
-  '& pre': { bgcolor: 'action.hover', p: 2, borderRadius: 1, overflow: 'auto', position: 'relative', '& code': { bgcolor: 'transparent', p: 0 } },
-  '& blockquote': { borderLeft: '3px solid', borderColor: 'divider', pl: 2, ml: 0, color: 'text.secondary' },
-  '& ul, & ol': { pl: 3, mb: 1.5 },
-  '& li': { mb: 0.5 },
-  '& table': { borderCollapse: 'collapse', width: '100%', mb: 2 },
-  '& th, & td': { border: '1px solid', borderColor: 'divider', p: 1 },
-  '& img': { maxWidth: '100%' },
-  '& a': { color: 'primary.main' },
+  fontFamily: 'var(--vn-doc-font-family, var(--vn-font-sans))',
+  fontSize: 'var(--vn-doc-font-size, 15px)',
+  lineHeight: 1.75,
+  color: 'text.primary',
+  '& > :first-of-type': { mt: 0 },
+  '& h1': {
+    fontSize: '1.85em',
+    fontWeight: 700,
+    lineHeight: 1.3,
+    letterSpacing: '-0.025em',
+    mt: 3,
+    mb: 1.25,
+  },
+  '& h2': {
+    fontSize: '1.45em',
+    fontWeight: 650,
+    lineHeight: 1.35,
+    letterSpacing: '-0.02em',
+    mt: 2.75,
+    mb: 1,
+  },
+  '& h3': {
+    fontSize: '1.2em',
+    fontWeight: 600,
+    lineHeight: 1.4,
+    letterSpacing: '-0.01em',
+    mt: 2.25,
+    mb: 0.75,
+  },
+  '& h4': {
+    fontSize: '1.05em',
+    fontWeight: 600,
+    lineHeight: 1.45,
+    mt: 2,
+    mb: 0.5,
+  },
+  '& h5, & h6': {
+    fontSize: '0.95em',
+    fontWeight: 600,
+    color: 'text.secondary',
+    mt: 1.75,
+    mb: 0.5,
+  },
+  '& p': { mt: 0, mb: 1.5, lineHeight: 1.75 },
+  '& :not(pre) > code': {
+    bgcolor: 'action.hover',
+    color: (theme: { palette?: { mode?: string } }) => (theme.palette?.mode === 'dark' ? '#f08c9a' : '#c43e52'),
+    px: '0.38em',
+    py: '0.12em',
+    borderRadius: '4px',
+    fontFamily: 'var(--vn-font-mono)',
+    fontSize: '0.86em',
+  },
+  '& pre': {
+    bgcolor: 'action.hover',
+    p: 2,
+    borderRadius: '8px',
+    overflow: 'auto',
+    position: 'relative',
+    '& code': { bgcolor: 'transparent', color: 'inherit', p: 0, fontSize: '0.88em' },
+  },
+  '& .vn-code-block code': {
+    bgcolor: 'transparent',
+    color: 'inherit',
+    px: 0,
+    py: 0,
+    borderRadius: 0,
+    fontSize: 'inherit',
+  },
+  '& blockquote': {
+    borderLeft: '3px solid',
+    borderColor: 'divider',
+    pl: 2,
+    py: 0.25,
+    my: 1.75,
+    ml: 0,
+    color: 'text.secondary',
+    '& p:last-of-type': { mb: 0 },
+  },
+  '& ul, & ol': { pl: 3, mt: 0, mb: 1.5 },
+  '& li': { mb: 0.4, '& > p': { mb: 0.5 } },
+  '& hr': { border: 'none', borderTop: '1px solid', borderColor: 'divider', my: 3 },
+  '& table': { borderCollapse: 'collapse', width: '100%', my: 2, fontSize: '0.92em' },
+  '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1.5, py: 0.875, textAlign: 'left' },
+  '& th': { bgcolor: 'action.hover', fontWeight: 600 },
+  '& img': { maxWidth: '100%', borderRadius: '6px' },
+  '& a': {
+    color: 'primary.main',
+    textDecoration: 'underline',
+    textUnderlineOffset: '2px',
+    textDecorationColor: 'currentColor',
+  },
 };
 
 function CodeBlock({ children, language, isDark }: { children?: React.ReactNode; language?: string; isDark: boolean }) {
@@ -114,25 +193,38 @@ function CodeBlock({ children, language, isDark }: { children?: React.ReactNode;
   };
 
   return (
-    <Box sx={{ position: 'relative', my: 2 }}>
+    <Box
+      className="vn-code-block"
+      sx={{
+        position: 'relative',
+        my: 2,
+        borderRadius: '8px',
+        border: '1px solid',
+        borderColor: 'divider',
+        overflow: 'hidden',
+      }}
+    >
       <Box
         sx={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          bgcolor: 'action.selected',
+          bgcolor: 'action.hover',
+          borderBottom: '1px solid',
+          borderColor: 'divider',
           px: 1.5,
-          py: 0.5,
-          borderTopLeftRadius: 4,
-          borderTopRightRadius: 4,
+          height: 32,
         }}
       >
-        <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+        <Typography
+          variant="caption"
+          sx={{ color: 'text.secondary', fontFamily: 'var(--vn-font-mono)', fontSize: '0.75rem' }}
+        >
           {language || 'text'}
         </Typography>
         <Tooltip title={copied ? 'Copied' : 'Copy code'}>
-          <IconButton size="small" onClick={handleCopy} sx={{ p: 0.5 }}>
-            {copied ? <CheckIcon sx={{ fontSize: 16 }} /> : <ContentCopyIcon sx={{ fontSize: 16 }} />}
+          <IconButton size="small" onClick={handleCopy} sx={{ p: 0.375, color: 'text.secondary' }}>
+            {copied ? <CheckIcon sx={{ fontSize: 15 }} /> : <ContentCopyIcon sx={{ fontSize: 15 }} />}
           </IconButton>
         </Tooltip>
       </Box>
@@ -142,10 +234,18 @@ function CodeBlock({ children, language, isDark }: { children?: React.ReactNode;
         PreTag="div"
         customStyle={{
           margin: 0,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          borderBottomLeftRadius: 4,
-          borderBottomRightRadius: 4,
+          borderRadius: 0,
+          fontSize: '0.86em',
+          lineHeight: 1.6,
+          fontFamily: 'var(--vn-font-mono)',
+          padding: '14px 16px',
+        }}
+        codeTagProps={{
+          style: {
+            fontFamily: 'var(--vn-font-mono)',
+            background: 'transparent',
+            padding: 0,
+          },
         }}
       >
         {code}
@@ -391,29 +491,64 @@ export default function MarkdownRenderer({ content, onTagClick, notePath, isPubl
   };
 
   return (
-    <Box sx={markdownStyles}>
+    <Box>
       {frontmatter && (
-        <Table size="small" sx={{ mb: 2, maxWidth: 400, bgcolor: 'action.hover', borderRadius: 1 }}>
-          <TableBody>
-            {Object.entries(frontmatter).map(([key, value]) => (
-              <TableRow key={key}>
-                <TableCell sx={{ fontWeight: 'bold', color: 'text.secondary', width: 100, border: 'none', py: 0.5 }}>
-                  {key}
-                </TableCell>
-                <TableCell sx={{ border: 'none', py: 0.5 }}>{renderValue(key, value)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Box
+          sx={{
+            mb: 3,
+            borderRadius: '8px',
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'action.hover',
+            overflow: 'hidden',
+          }}
+        >
+          <Table size="small">
+            <TableBody>
+              {Object.entries(frontmatter).map(([key, value]) => (
+                <TableRow key={key}>
+                  <TableCell
+                    sx={{
+                      fontWeight: 500,
+                      fontSize: '0.8125rem',
+                      fontFamily: 'var(--vn-font-sans)',
+                      color: 'text.secondary',
+                      width: 112,
+                      border: 'none',
+                      py: 0.625,
+                      px: 1.5,
+                    }}
+                  >
+                    {key}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontSize: '0.8125rem',
+                      fontFamily: 'var(--vn-font-sans)',
+                      color: 'text.primary',
+                      border: 'none',
+                      py: 0.625,
+                      px: 1.5,
+                    }}
+                  >
+                    {renderValue(key, value)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Box>
       )}
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[headingIndices]}
-        urlTransform={isPublic ? transformUrl : undefined}
-        components={components}
-      >
-        {body}
-      </ReactMarkdown>
+      <Box sx={markdownStyles}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[headingIndices]}
+          urlTransform={isPublic ? transformUrl : undefined}
+          components={components}
+        >
+          {body}
+        </ReactMarkdown>
+      </Box>
     </Box>
   );
 }

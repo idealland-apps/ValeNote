@@ -3,12 +3,12 @@ import {
   Box, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
   List, ListItem, ListItemText, ListItemSecondaryAction, IconButton,
   Typography, Chip, Switch, FormControlLabel, Alert, CircularProgress,
-  Paper, Tooltip, Collapse, Autocomplete, Checkbox, Tabs, Tab
+  Paper, Tooltip, Collapse, Autocomplete, Checkbox, Tabs, Tab, Divider
 } from '@mui/material';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import {
-  Delete as DeleteIcon, Edit as EditIcon, Refresh as RefreshIcon,
+  Add as AddIcon, Delete as DeleteIcon, Edit as EditIcon, Refresh as RefreshIcon,
   ContentCopy as CopyIcon, ExpandMore as ExpandIcon, ExpandLess as CollapseIcon,
   Help as HelpIcon
 } from '@mui/icons-material';
@@ -263,7 +263,7 @@ export default function AgentManagement({ notebooks }: Props) {
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-        <CircularProgress />
+        <CircularProgress size={24} />
       </Box>
     );
   }
@@ -274,67 +274,78 @@ export default function AgentManagement({ notebooks }: Props) {
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Typography variant="body2" color="text.secondary">
-          Manage API access for AI agents and external applications
+          Manage API access for AI agents and external applications.
         </Typography>
-        <Button variant="contained" size="small" onClick={handleCreate}>
+        <Button startIcon={<AddIcon sx={{ fontSize: 16 }} />} variant="outlined" onClick={handleCreate}>
           Create Agent
         </Button>
       </Box>
 
-      <List>
-        {agents.map((agent) => (
-          <Paper key={agent.id} sx={{ mb: 1 }}>
-            <ListItem>
+      <List disablePadding>
+        {agents.map((agent, index) => (
+          <Box key={agent.id}>
+            <ListItem sx={{ px: 0, py: 1.25, pr: 20 }}>
               <ListItemText
                 primary={
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography variant="subtitle1">{agent.name}</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 500 }}>{agent.name}</Typography>
                     <Chip
                       label={agent.enabled ? 'Enabled' : 'Disabled'}
                       color={agent.enabled ? 'success' : 'default'}
+                      variant="outlined"
                       size="small"
                     />
                   </Box>
                 }
                 secondary={
-                  <>
-                    <Typography variant="body2" color="text.secondary">
-                      API Key: {agent.api_key_prefix}
-                    </Typography>
+                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', mt: 0.25 }}>
+                    <Box component="span" sx={{ fontFamily: 'var(--vn-font-mono)' }}>
+                      {agent.api_key_prefix}
+                    </Box>
                     {agent.last_used_at && (
-                      <Typography variant="caption" color="text.secondary">
-                        Last used: {formatTimestamp(agent.last_used_at)}
-                      </Typography>
+                      <Box component="span">· Last used {formatTimestamp(agent.last_used_at)}</Box>
                     )}
-                  </>
+                  </Box>
                 }
               />
-              <ListItemSecondaryAction>
-                <IconButton size="small" onClick={() => toggleExpand(agent.id)}>
-                  {expandedAgent === agent.id ? <CollapseIcon /> : <ExpandIcon />}
-                </IconButton>
-                <IconButton size="small" onClick={() => showHelp(agent.name)}>
-                  <Tooltip title="Setup Guide"><HelpIcon /></Tooltip>
-                </IconButton>
-                <IconButton size="small" onClick={() => handleRegenerateKey(agent.id)}>
-                  <Tooltip title="Regenerate API Key"><RefreshIcon /></Tooltip>
-                </IconButton>
-                <IconButton size="small" onClick={() => handleEdit(agent)}>
-                  <EditIcon />
-                </IconButton>
-                <IconButton size="small" color="error" onClick={() => handleDelete(agent.id)}>
-                  <DeleteIcon />
-                </IconButton>
+              <ListItemSecondaryAction sx={{ right: 0, display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                <Tooltip title={expandedAgent === agent.id ? 'Hide Details' : 'Show Details'}>
+                  <IconButton size="small" onClick={() => toggleExpand(agent.id)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                    {expandedAgent === agent.id ? <CollapseIcon sx={{ fontSize: 18 }} /> : <ExpandIcon sx={{ fontSize: 18 }} />}
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Setup Guide">
+                  <IconButton size="small" onClick={() => showHelp(agent.name)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                    <HelpIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Regenerate API Key">
+                  <IconButton size="small" onClick={() => handleRegenerateKey(agent.id)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                    <RefreshIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Edit">
+                  <IconButton size="small" onClick={() => handleEdit(agent)} sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                    <EditIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Delete">
+                  <IconButton size="small" onClick={() => handleDelete(agent.id)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                    <DeleteIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </Tooltip>
               </ListItemSecondaryAction>
             </ListItem>
             <Collapse in={expandedAgent === agent.id}>
-              <Box sx={{ px: 2, pb: 2 }}>
+              <Box sx={{ p: 1.5, mb: 1.5, bgcolor: 'action.hover', borderRadius: 1.5 }}>
                 {agent.description && (
-                  <Typography variant="body2" sx={{ mb: 1 }}>{agent.description}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{agent.description}</Typography>
                 )}
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Notebook Permissions:</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 500, mb: 0.75 }}>
+                  Notebook Permissions
+                </Typography>
                 {agent.permissions.length > 0 ? (
-                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                     {agent.permissions.map((p) => (
                       <Chip
                         key={p.notebook_name}
@@ -345,14 +356,15 @@ export default function AgentManagement({ notebooks }: Props) {
                     ))}
                   </Box>
                 ) : (
-                  <Typography variant="body2" color="text.secondary">No permissions configured</Typography>
+                  <Typography variant="caption" color="text.secondary">No permissions configured</Typography>
                 )}
               </Box>
             </Collapse>
-          </Paper>
+            {index < agents.length - 1 && <Divider />}
+          </Box>
         ))}
         {agents.length === 0 && (
-          <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
             No agents configured. Create one to enable API access.
           </Typography>
         )}
@@ -383,8 +395,8 @@ export default function AgentManagement({ notebooks }: Props) {
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
                 Add to: {getMcpConfig(newAPIKey, mcpConfigTab).path}
               </Typography>
-              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.100' }}>
-                <Typography variant="body2" component="pre" sx={{ fontFamily: 'monospace', fontSize: '0.75rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all', m: 0 }}>
+              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                <Typography variant="caption" component="pre" sx={{ fontFamily: 'var(--vn-font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-all', m: 0 }}>
                   {getMcpConfig(newAPIKey, mcpConfigTab).config}
                 </Typography>
               </Paper>
@@ -521,11 +533,11 @@ export default function AgentManagement({ notebooks }: Props) {
             <Tab label="VS Code + GitHub Copilot" sx={{ minHeight: 36, py: 0 }} />
             <Tab label="Cursor" sx={{ minHeight: 36, py: 0 }} />
           </Tabs>
-          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'grey.50' }}>
+          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
               Add to: {getMcpConfig('YOUR_API_KEY', helpConfigTab).path}
             </Typography>
-            <Typography variant="body2" component="pre" sx={{ fontFamily: 'monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+            <Typography variant="body2" component="pre" sx={{ fontFamily: 'var(--vn-font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
               {getMcpConfig('YOUR_API_KEY', helpConfigTab).config}
             </Typography>
             <Button
@@ -541,8 +553,8 @@ export default function AgentManagement({ notebooks }: Props) {
           <Typography variant="subtitle2" gutterBottom>
             2. REST API Usage
           </Typography>
-          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'grey.50' }}>
-            <Typography variant="body2" component="pre" sx={{ fontFamily: 'monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
+            <Typography variant="body2" component="pre" sx={{ fontFamily: 'var(--vn-font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
 {`# Add to HTTP request headers:
 Authorization: Bearer YOUR_API_KEY
 
@@ -559,8 +571,8 @@ curl -H "Authorization: Bearer YOUR_API_KEY" \\
           <Typography variant="subtitle2" gutterBottom>
             3. Available API Endpoints
           </Typography>
-          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'grey.50' }}>
-            <Typography variant="body2" component="pre" sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+          <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
+            <Typography variant="body2" component="pre" sx={{ fontFamily: 'var(--vn-font-mono)' }}>
 {`GET  /api/v1/agent/notebooks          List accessible notebooks
 GET  /api/v1/agent/notes?path=...     List notes (path optional, supports subdirs)
 GET  /api/v1/agent/notes/:path        Read note content

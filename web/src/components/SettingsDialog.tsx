@@ -2,11 +2,13 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, Tabs, Tab, Box, List, ListItem, ListItemText,
   ListItemSecondaryAction, Select, MenuItem, Slider, Typography, Divider,
-  TextField, Button, Alert, CircularProgress, Switch, Tooltip, Popover, Autocomplete, Chip, IconButton
+  TextField, Button, Alert, CircularProgress, Switch, Tooltip, Popover, Autocomplete, Chip, IconButton,
+  ToggleButton, ToggleButtonGroup
 } from '@mui/material';
 import { Colorize as ColorizeIcon, Close as CloseIcon } from '@mui/icons-material';
 import { HexColorPicker, HexColorInput } from 'react-colorful';
 import { useSettingsStore, THEME_COLOR_OPTIONS } from '../stores/settingsStore';
+import type { EditorFontFamily } from '../theme';
 import { useAuthStore } from '../stores/authStore';
 import AgentManagement from './AgentManagement';
 import UserManagement from './UserManagement';
@@ -30,7 +32,7 @@ interface TabPanelProps {
 function TabPanel({ children, value, index }: TabPanelProps) {
   return (
     <div hidden={value !== index} style={{ height: '100%' }}>
-      {value === index && <Box sx={{ py: 2 }}>{children}</Box>}
+      {value === index && <Box sx={{ py: 2.5 }}>{children}</Box>}
     </div>
   );
 }
@@ -44,7 +46,18 @@ interface SystemSettings {
 }
 
 export default function SettingsDialog({ open, onClose, notebooks }: Props) {
-  const { themeMode, primaryColor, editorFontSize, smartPasteLink, setThemeMode, setPrimaryColor, setEditorFontSize, setSmartPasteLink } = useSettingsStore();
+  const {
+    themeMode,
+    primaryColor,
+    editorFontSize,
+    editorFontFamily = 'sans',
+    smartPasteLink,
+    setThemeMode,
+    setPrimaryColor,
+    setEditorFontSize,
+    setEditorFontFamily,
+    setSmartPasteLink,
+  } = useSettingsStore();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = currentUser?.is_admin ?? false;
   const [tabIndex, setTabIndex] = useState(0);
@@ -102,6 +115,12 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
     setEditorFontSize(size);
     showAutoSaveSuccess();
   }, [setEditorFontSize, showAutoSaveSuccess]);
+
+  const handleFontFamilyChange = useCallback((_: React.MouseEvent<HTMLElement>, value: EditorFontFamily | null) => {
+    if (!value) return;
+    setEditorFontFamily?.(value);
+    showAutoSaveSuccess();
+  }, [setEditorFontFamily, showAutoSaveSuccess]);
 
   const handleSmartPasteLinkChange = useCallback((enabled: boolean) => {
     setSmartPasteLink(enabled);
@@ -218,16 +237,22 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
           <IconButton
             aria-label="Close settings"
             onClick={onClose}
-            sx={{ position: 'absolute', right: 12, top: 12 }}
+            sx={{ position: 'absolute', right: 12, top: 10, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
           >
-            <CloseIcon />
+            <CloseIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </DialogTitle>
         <DialogContent sx={{ minHeight: 500 }}>
           {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
           {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
-          <Tabs value={tabIndex} onChange={(_, v) => setTabIndex(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+          <Tabs
+            value={tabIndex}
+            onChange={(_, v) => setTabIndex(v)}
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{ borderBottom: 1, borderColor: 'divider' }}
+          >
             <Tab label="Appearance" />
             <Tab label="Editor" />
             {isAdmin && <Tab label="Site" />}
@@ -240,22 +265,24 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
 
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-              <CircularProgress />
+              <CircularProgress size={24} />
             </Box>
           ) : (
             <>
               <TabPanel value={tabIndex} index={0}>
-                <List>
-                  <ListItem>
+                <List disablePadding>
+                  <ListItem sx={{ px: 0, py: 1.5, pr: 18 }}>
                     <ListItemText
                       primary="Theme"
                       secondary="Choose your preferred color scheme"
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
                     />
-                    <ListItemSecondaryAction>
+                    <ListItemSecondaryAction sx={{ right: 0 }}>
                       <Select
                         value={themeMode}
                         onChange={(e) => handleThemeChange(e.target.value as 'light' | 'dark' | 'system')}
                         size="small"
+                        sx={{ minWidth: 112 }}
                       >
                         <MenuItem value="light">Light</MenuItem>
                         <MenuItem value="dark">Dark</MenuItem>
@@ -266,12 +293,13 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
 
                   <Divider />
 
-                  <ListItem>
+                  <ListItem sx={{ px: 0, py: 1.5, pr: 38 }}>
                     <ListItemText
                       primary="Primary Color"
                       secondary="Choose the accent color for the interface"
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
                     />
-                    <ListItemSecondaryAction>
+                    <ListItemSecondaryAction sx={{ right: 0 }}>
                       <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
                         {THEME_COLOR_OPTIONS.map((option) => (
                           <Box
@@ -336,9 +364,12 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                                 style={{
                                   flex: 1,
                                   padding: '6px 8px',
-                                  border: '1px solid #ccc',
-                                  borderRadius: 4,
+                                  border: '1px solid currentColor',
+                                  borderRadius: 6,
                                   fontSize: 14,
+                                  fontFamily: 'var(--vn-font-mono)',
+                                  background: 'transparent',
+                                  color: 'inherit',
                                   textTransform: 'uppercase',
                                 }}
                               />
@@ -370,13 +401,37 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
               </TabPanel>
 
               <TabPanel value={tabIndex} index={1}>
-                <List>
-                  <ListItem>
+                <List disablePadding>
+                  <ListItem sx={{ px: 0, py: 1.5, pr: 24 }}>
+                    <ListItemText
+                      primary="Writing Font"
+                      secondary="Applies to both editor and preview"
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
+                    />
+                    <ListItemSecondaryAction sx={{ right: 0 }}>
+                      <ToggleButtonGroup
+                        value={editorFontFamily}
+                        exclusive
+                        size="small"
+                        onChange={handleFontFamilyChange}
+                        aria-label="Writing font"
+                      >
+                        <ToggleButton value="sans" sx={{ fontFamily: 'var(--vn-font-sans)' }}>Sans</ToggleButton>
+                        <ToggleButton value="serif" sx={{ fontFamily: 'var(--vn-font-serif)' }}>Serif</ToggleButton>
+                        <ToggleButton value="mono" sx={{ fontFamily: 'var(--vn-font-mono)' }}>Mono</ToggleButton>
+                      </ToggleButtonGroup>
+                    </ListItemSecondaryAction>
+                  </ListItem>
+
+                  <Divider />
+
+                  <ListItem sx={{ px: 0, py: 1.5, pr: 28 }}>
                     <ListItemText
                       primary="Font Size"
                       secondary={`${editorFontSize}px`}
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
                     />
-                    <ListItemSecondaryAction sx={{ width: 200 }}>
+                    <ListItemSecondaryAction sx={{ right: 0, width: 200 }}>
                       <Slider
                         value={editorFontSize}
                         onChange={(_, value) => handleFontSizeChange(value as number)}
@@ -394,12 +449,13 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
 
                   <Divider />
 
-                  <ListItem>
+                  <ListItem sx={{ px: 0, py: 1.5, pr: 10 }}>
                     <ListItemText
                       primary="Smart Paste Link"
                       secondary="When pasting a URL with HTML format, automatically convert it to Markdown link with title"
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
                     />
-                    <ListItemSecondaryAction>
+                    <ListItemSecondaryAction sx={{ right: 0 }}>
                       <Switch
                         checked={smartPasteLink}
                         onChange={(e) => handleSmartPasteLinkChange(e.target.checked)}
@@ -411,11 +467,14 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
 
               {isAdmin && (
                 <TabPanel value={tabIndex} index={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                    Site Name
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     Configure the site name that appears in the page title, sidebar, and public pages.
                   </Typography>
 
-                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', mb: 3 }}>
+                  <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                     <TextField
                       label="Site Name"
                       value={systemSettings.site_name}
@@ -431,22 +490,22 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                       variant="contained"
                       onClick={handleSaveSystemSettings}
                       disabled={saving}
-                      sx={{ mt: 1 }}
+                      sx={{ height: 35 }}
                     >
                       Save
                     </Button>
                   </Box>
 
-                  <Divider sx={{ my: 3 }} />
+                  <Divider sx={{ my: 2.5 }} />
 
-                  <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                     Timezone
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     Set the timezone for displaying dates and times throughout the application.
                   </Typography>
 
-                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', mb: 3 }}>
+                  <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                     <Autocomplete
                       value={systemSettings.timezone}
                       onChange={(_, newValue) => setSystemSettings({
@@ -463,26 +522,27 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                       variant="contained"
                       onClick={handleSaveSystemSettings}
                       disabled={saving}
+                      sx={{ height: 35 }}
                     >
                       Save
                     </Button>
                   </Box>
 
-                  <Divider sx={{ my: 3 }} />
+                  <Divider sx={{ my: 2.5 }} />
 
-                  <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                     Site Favicon
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     Upload a custom favicon for your site. Supports PNG, JPG, SVG, ICO, GIF, WebP, and BMP formats (max 2MB).
                   </Typography>
 
-                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
                     <Box
                       component="img"
                       src={`/favicon.svg?v=${faviconKey}`}
                       alt="Current favicon"
-                      sx={{ width: 32, height: 32, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+                      sx={{ width: 32, height: 32, p: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.default' }}
                     />
                     <input
                       ref={faviconInputRef}
@@ -516,55 +576,79 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
               )}
 
               <TabPanel value={tabIndex} index={isAdmin ? 5 : 3}>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                  Configure the base URL path for publicly accessible notebooks.
-                  Public notebooks can be accessed at: <code>{window.location.origin}{publicPath}/[notebook-name]/</code>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                  Public Base Path
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Configure the base URL path for publicly accessible notebooks:{' '}
+                  <Box
+                    component="code"
+                    sx={{
+                      fontFamily: 'var(--vn-font-mono)',
+                      fontSize: '0.75rem',
+                      bgcolor: 'action.hover',
+                      px: 0.75,
+                      py: 0.25,
+                      borderRadius: '4px',
+                    }}
+                  >
+                    {window.location.origin}{publicPath}/[notebook-name]/
+                  </Box>
                 </Typography>
 
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', mb: 3 }}>
+                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                   <TextField
                     label="Public Base Path"
                     value={publicPath}
                     onChange={(e) => setPublicPath(e.target.value)}
                     placeholder="/public"
                     helperText="e.g., /public, /blog, /wiki (lowercase letters, numbers, hyphens only)"
-                    sx={{ flexGrow: 1 }}
+                    sx={{ flexGrow: 1, maxWidth: 400 }}
                   />
                   <Button
                     variant="contained"
                     onClick={handleSavePublicPath}
                     disabled={saving}
-                    sx={{ mt: 1 }}
+                    sx={{ height: 35 }}
                   >
                     Save
                   </Button>
                 </Box>
 
-                <Divider sx={{ my: 2 }} />
+                <Divider sx={{ my: 2.5 }} />
 
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                  Reserved Paths (cannot be used):
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                  Reserved Paths
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {reservedPaths.length > 0 ? reservedPaths.map(p => `/${p}`).sort().join(', ') : 'Loading...'}
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+                  These system paths cannot be used as the public base path. To make a notebook public, enable "Public Access" in its notebook settings.
                 </Typography>
+                {reservedPaths.length > 0 ? (
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                    {[...reservedPaths].sort().map((path) => (
+                      <Chip
+                        key={path}
+                        label={`/${path}`}
+                        size="small"
+                        variant="outlined"
+                        sx={{ fontFamily: 'var(--vn-font-mono)' }}
+                      />
+                    ))}
+                  </Box>
+                ) : (
+                  <Typography variant="caption" color="text.secondary">Loading...</Typography>
+                )}
 
-                <Divider sx={{ my: 2 }} />
-
-                <Typography variant="body2" color="text.secondary">
-                  To make a notebook public, click the settings icon next to the notebook name in the sidebar
-                  and enable "Public Access".
-                </Typography>
-
-                <Divider sx={{ my: 2 }} />
+                <Divider sx={{ my: 2.5 }} />
 
                 <List disablePadding>
-                  <ListItem>
+                  <ListItem sx={{ px: 0, py: 0.5, pr: 10 }}>
                     <ListItemText
                       primary="Show 'Powered by ValeNote'"
                       secondary="Display a credit link on public pages"
+                      slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
                     />
-                    <ListItemSecondaryAction>
+                    <ListItemSecondaryAction sx={{ right: 0 }}>
                       <Switch
                         checked={systemSettings.show_powered_by}
                         onChange={(e) => setSystemSettings({
@@ -575,7 +659,7 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                     </ListItemSecondaryAction>
                   </ListItem>
                 </List>
-                <Box sx={{ mt: 2 }}>
+                <Box sx={{ mt: 1.5 }}>
                   <Button
                     variant="contained"
                     onClick={handleSaveSystemSettings}
@@ -587,14 +671,14 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
               </TabPanel>
 
               <TabPanel value={tabIndex} index={isAdmin ? 6 : 4}>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Version History
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   Configure how long version history is retained for your notes.
                 </Typography>
 
-                <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
+                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                   <TextField
                     label="Retention Days"
                     type="number"
@@ -627,15 +711,15 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                     variant="contained"
                     onClick={handleSaveSystemSettings}
                     disabled={saving}
-                    sx={{ alignSelf: 'flex-start', mt: 0.5 }}
+                    sx={{ height: 35 }}
                   >
                     Save
                   </Button>
                 </Box>
 
-                <Divider sx={{ my: 3 }} />
+                <Divider sx={{ my: 2.5 }} />
 
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Remote Storage
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -649,9 +733,9 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                   Manage Remote Storage
                 </Button>
 
-                <Divider sx={{ my: 3 }} />
+                <Divider sx={{ my: 2.5 }} />
 
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Manual Export
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -702,20 +786,18 @@ export default function SettingsDialog({ open, onClose, notebooks }: Props) {
                     </Typography>
                   </Box>
                   <Typography
-                    variant="h6"
+                    variant="body1"
                     sx={{
                       color: 'text.secondary',
-                      fontStyle: 'italic',
-                      fontWeight: 400,
                       mb: 3,
                     }}
                   >
-                    Your notes. Your cloud. Your AI.
+                    Where thoughts settle and stay.
                   </Typography>
                   <Chip
-                    label={`v ${appVersion}`}
+                    label={`v${appVersion}`}
                     variant="outlined"
-                    sx={{ mb: 4 }}
+                    sx={{ fontFamily: 'var(--vn-font-mono)', mb: 4 }}
                   />
                   <Box sx={{ flexGrow: 1 }} />
                   <Typography

@@ -272,25 +272,36 @@ export default function MainPage() {
             borderColor: 'divider',
             display: 'flex',
             flexDirection: 'column',
-            bgcolor: '#fafafa',
+            bgcolor: 'background.default',
           },
         }}
       >
         {/* Header: Logo + Site Name + Collapse Button */}
-        <Box sx={{ px: 1.5, py: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box component="img" src="/favicon.svg" sx={{ width: 24, height: 24, minWidth: 24, minHeight: 24, maxWidth: 24, maxHeight: 24, flexShrink: 0, borderRadius: '4px' }} />
-          <Typography variant="subtitle1" noWrap sx={{ flexGrow: 1, fontWeight: 500 }}>
+        <Box
+          sx={{
+            px: 1.5,
+            height: 44,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Box component="img" src="/favicon.svg" sx={{ width: 20, height: 20, minWidth: 20, minHeight: 20, maxWidth: 20, maxHeight: 20, flexShrink: 0, borderRadius: '4px' }} />
+          <Typography variant="subtitle1" noWrap sx={{ flexGrow: 1 }}>
             {siteName}
           </Typography>
           <Tooltip title="Collapse sidebar">
-            <IconButton onClick={() => setDrawerOpen(false)} size="small">
-              <MenuOpenIcon fontSize="small" />
+            <IconButton onClick={() => setDrawerOpen(false)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+              <MenuOpenIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         </Box>
 
         {/* Search */}
-        <Box sx={{ px: 1.5, pb: 1 }}>
+        <Box sx={{ px: 1.5, pt: 1.25, pb: 1 }}>
           <TextField
             fullWidth
             placeholder="Search..."
@@ -300,25 +311,45 @@ export default function MainPage() {
                 readOnly: true,
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ fontSize: 16 }} />
+                    <SearchIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
                   </InputAdornment>
                 ),
-                sx: { cursor: 'pointer', fontSize: '0.8rem' },
+                sx: {
+                  cursor: 'pointer',
+                  fontSize: '0.8125rem',
+                  height: 32,
+                  bgcolor: 'background.paper',
+                },
               },
             }}
             sx={{
               '& input': { cursor: 'pointer', py: 0.5 },
-              '& .MuiOutlinedInput-root': { py: 0 },
+              '& .MuiOutlinedInput-root': {
+                py: 0,
+                '& fieldset': { borderColor: 'divider' },
+                '&:hover fieldset': { borderColor: 'text.disabled' },
+              },
             }}
           />
         </Box>
-        <Divider />
 
         {/* File Tree */}
-        <Box sx={{ px: 1.5, height: 24, flexShrink: 0, display: 'flex', alignItems: 'center', bgcolor: '#f0f0f0' }}>
+        <Box
+          sx={{
+            px: 1.5,
+            height: 32,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.25,
+            borderTop: 1,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
           <Tooltip title="Create notebook">
-            <IconButton aria-label="Create notebook" onClick={handleCreateNotebook} size="small" sx={{ width: 24, height: 24 }}>
-              <NewNotebookIcon fontSize="small" />
+            <IconButton aria-label="Create notebook" onClick={handleCreateNotebook} size="small" sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+              <NewNotebookIcon sx={{ fontSize: 16 }} />
             </IconButton>
           </Tooltip>
           <Box sx={{ flexGrow: 1 }} />
@@ -329,9 +360,9 @@ export default function MainPage() {
                 onClick={() => fileTreeRef.current?.collapseNotebooks()}
                 disabled={isLoading || fileItems.length === 0}
                 size="small"
-                sx={{ width: 24, height: 24 }}
+                sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
               >
-                <CollapseIcon fontSize="small" />
+                <CollapseIcon sx={{ fontSize: 16 }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -342,9 +373,9 @@ export default function MainPage() {
                 onClick={handleRefreshFileTree}
                 disabled={isLoading || isFileTreeRefreshing}
                 size="small"
-                sx={{ width: 24, height: 24 }}
+                sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
               >
-                {isFileTreeRefreshing ? <CircularProgress size={18} /> : <RefreshIcon fontSize="small" />}
+                {isFileTreeRefreshing ? <CircularProgress size={15} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
               </IconButton>
             </span>
           </Tooltip>
@@ -383,18 +414,18 @@ export default function MainPage() {
 
         {/* Bottom Actions: Settings + User + Logout */}
         <Divider />
-        <Box sx={{ px: 1.5, py: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Box sx={{ px: 1.5, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <Tooltip title="Settings">
-            <IconButton onClick={() => setAppSettingsOpen(true)} size="small">
-              <AppSettingsIcon fontSize="small" />
+            <IconButton onClick={() => setAppSettingsOpen(true)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+              <AppSettingsIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
           <Typography variant="body2" sx={{ flexGrow: 1, color: 'text.secondary' }} noWrap>
             {user?.username}
           </Typography>
           <Tooltip title="Logout">
-            <IconButton onClick={() => setLogoutConfirmOpen(true)} size="small">
-              <LogoutIcon fontSize="small" />
+            <IconButton onClick={() => setLogoutConfirmOpen(true)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+              <LogoutIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -429,15 +460,15 @@ export default function MainPage() {
         {currentNote ? (
           <NoteEditor note={currentNote} sidebarCollapsed={!drawerOpen} onExpandSidebar={() => setDrawerOpen(true)} />
         ) : (
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', bgcolor: 'background.paper', color: 'text.secondary' }}>
             {!drawerOpen && (
               <Tooltip title="Expand sidebar">
                 <IconButton onClick={() => setDrawerOpen(true)} size="small" sx={{ position: 'absolute', top: 8, left: 8 }}>
-                  <MenuIcon fontSize="small" />
+                  <MenuIcon sx={{ fontSize: 18 }} />
                 </IconButton>
               </Tooltip>
             )}
-            <Typography variant="h6">Select a note or create a new one</Typography>
+            <Typography variant="body1" color="text.secondary">Select a note or create a new one</Typography>
           </Box>
         )}
       </Box>

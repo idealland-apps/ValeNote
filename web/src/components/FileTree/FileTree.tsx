@@ -79,27 +79,26 @@ function DraggableTreeItem({ node, expandedIds, highlightPath, notebooks, onMove
   const isExpanded = expandedIds.includes(node.id);
   const notebook = node.isNotebook ? notebooks.find(n => n.name === node.id) : null;
   const isPublic = notebook?.is_public;
+  const isCurrentNote = node.type === 'file' && highlightPath === node.id;
 
   let icon;
   if (node.isNotebook) {
     if (isPublic) {
       icon = isExpanded
-        ? <FolderSharedOpenIcon fontSize="small" color="primary" />
-        : <FolderSharedIcon fontSize="small" color="primary" />;
+        ? <FolderSharedOpenIcon sx={{ fontSize: 16, flexShrink: 0 }} color="primary" />
+        : <FolderSharedIcon sx={{ fontSize: 16, flexShrink: 0 }} color="primary" />;
     } else {
       icon = isExpanded
-        ? <FolderOpenIcon fontSize="small" color="primary" />
-        : <FolderIcon fontSize="small" color="primary" />;
+        ? <FolderOpenIcon sx={{ fontSize: 16, flexShrink: 0 }} color="primary" />
+        : <FolderIcon sx={{ fontSize: 16, flexShrink: 0 }} color="primary" />;
     }
   } else if (node.type === 'folder') {
     icon = isExpanded
-      ? <FolderOpenIcon fontSize="small" sx={{ color: 'grey.500' }} />
-      : <FolderIcon fontSize="small" sx={{ color: 'grey.500' }} />;
+      ? <FolderOpenIcon sx={{ fontSize: 16, flexShrink: 0, color: 'text.secondary' }} />
+      : <FolderIcon sx={{ fontSize: 16, flexShrink: 0, color: 'text.secondary' }} />;
   } else {
-    icon = <FileOutlinedIcon fontSize="small" sx={{ color: 'grey.500' }} />;
+    icon = <FileOutlinedIcon sx={{ fontSize: 16, flexShrink: 0, color: isCurrentNote ? 'primary.main' : 'text.secondary' }} />;
   }
-
-  const isCurrentNote = node.type === 'file' && highlightPath === node.id;
 
   const handleItemContextMenu = useCallback((e: React.MouseEvent) => {
     onContextMenu(e, node);
@@ -122,13 +121,18 @@ function DraggableTreeItem({ node, expandedIds, highlightPath, notebooks, onMove
       onClick={handleClick}
       sx={{
         '& > .MuiTreeItem-content': {
-          py: 0,
-          minHeight: 24,
+          py: 0.25,
+          pr: 0.75,
+          minHeight: 28,
+          borderRadius: '6px',
           cursor: 'pointer',
+          '&:hover': {
+            bgcolor: 'action.hover',
+          },
         },
         '& > .MuiTreeItem-content[data-selected]': isCurrentNote ? {
-          bgcolor: (theme) => `${theme.palette.primary.main}20`,
-          borderRadius: 0.5,
+          bgcolor: (theme) => `${theme.palette.primary.main}18`,
+          borderRadius: '6px',
         } : {
           bgcolor: 'transparent',
         },
@@ -148,15 +152,23 @@ function DraggableTreeItem({ node, expandedIds, highlightPath, notebooks, onMove
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 0.5,
+              gap: 0.75,
               py: 0,
               opacity: isDragging ? 0.5 : 1,
               bgcolor: isOver && canDrop ? 'action.hover' : 'transparent',
-              borderRadius: 1,
+              borderRadius: '6px',
             }}
           >
             {icon}
-            <Typography variant="body2" noWrap sx={{ flexGrow: 1, fontSize: '0.8rem', color: 'grey.700' }}>
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{
+                flexGrow: 1,
+                color: isCurrentNote ? 'primary.main' : 'text.primary',
+                fontWeight: isCurrentNote ? 500 : 400,
+              }}
+            >
               {node.label}
             </Typography>
           </Box>
@@ -322,22 +334,11 @@ export default function FileTree({
             paper: {
               onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
               sx: {
-                '& .MuiMenuItem-root': {
-                  py: 0.25,
-                  minHeight: 24,
-                  fontSize: '0.75rem',
-                },
-                '& .MuiListItemIcon-root': {
-                  minWidth: 24,
-                },
-                '& .MuiListItemText-primary': {
-                  fontSize: '0.75rem',
-                },
                 '& .MuiDivider-root': {
-                  my: 0.25,
+                  my: 0.5,
                 },
                 '& .MuiSvgIcon-root': {
-                  fontSize: '1rem',
+                  fontSize: 16,
                 },
               },
             },

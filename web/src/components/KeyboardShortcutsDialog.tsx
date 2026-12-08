@@ -35,7 +35,7 @@ export default function KeyboardShortcutsDialog({ open, onClose }: Props) {
                     label={formatShortcut(shortcut)}
                     size="small"
                     variant="outlined"
-                    sx={{ fontFamily: 'monospace' }}
+                    sx={{ fontFamily: 'var(--vn-font-mono)' }}
                   />
                 </ListItem>
               ))}

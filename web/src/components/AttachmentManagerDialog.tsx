@@ -249,8 +249,8 @@ function AttachmentManagerForm({ open, onClose, notePath, markdownContent, onIns
                       label="Unused"
                       size="small"
                       sx={{
-                        height: 16,
-                        fontSize: '0.6rem',
+                        height: 20,
+                        fontSize: '0.75rem',
                         bgcolor: 'action.disabledBackground',
                         color: 'text.secondary',
                         '& .MuiChip-label': { px: 0.75 },
@@ -275,7 +275,7 @@ function AttachmentManagerForm({ open, onClose, notePath, markdownContent, onIns
                       sx={{ p: 0.5 }}
                       onClick={() => handleCopyLink(att)}
                     >
-                      <CopyIcon sx={{ fontSize: 13 }} />
+                      <CopyIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title="Download">

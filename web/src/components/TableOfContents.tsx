@@ -135,9 +135,9 @@ export default function TableOfContents({ containerRef, isPublic = false }: Prop
                   variant: 'body2',
                   noWrap: true,
                   sx: {
-                    fontSize: heading.level <= 2 ? '0.8rem' : '0.75rem',
+                    fontSize: heading.level <= 2 ? '0.8125rem' : '0.75rem',
                     fontWeight: heading.level <= 2 ? 500 : 400,
-                    color: isActive ? 'primary.main' : 'text.primary',
+                    color: isActive ? 'primary.main' : 'text.secondary',
                   },
                 },
               }}

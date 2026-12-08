@@ -153,7 +153,7 @@ export default function SearchDialog({ open, onClose, onSelect, fileItems }: Sea
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ fontSize: 20 }} />
+                    <SearchIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
                   </InputAdornment>
                 ),
                 endAdornment: open && loading ? (
@@ -174,8 +174,8 @@ export default function SearchDialog({ open, onClose, onSelect, fileItems }: Sea
           }}
           sx={{ px: 1.5, minHeight: 36, borderBottom: 1, borderColor: 'divider' }}
         >
-          <Tab icon={<ContentIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Full-text" sx={{ minHeight: 36, py: 0.5, fontSize: '0.8125rem' }} />
-          <Tab icon={<FileIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="File" sx={{ minHeight: 36, py: 0.5, fontSize: '0.8125rem' }} />
+          <Tab icon={<ContentIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Full-text" sx={{ minHeight: 36, py: 0.5 }} />
+          <Tab icon={<FileIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="File" sx={{ minHeight: 36, py: 0.5 }} />
         </Tabs>
 
         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
@@ -196,19 +196,18 @@ export default function SearchDialog({ open, onClose, onSelect, fileItems }: Sea
                         slotProps={{ primary: { sx: { fontSize: '0.875rem', lineHeight: 1.3 } } }}
                         secondary={
                           <>
-                            <Typography variant="caption" color="text.secondary" component="span" sx={{ fontSize: '0.7rem' }}>
+                            <Typography variant="caption" color="text.secondary" component="span">
                               {result.path}
                             </Typography>
                             {result.snippet && (
                               <Typography
-                                variant="body2"
+                                variant="caption"
                                 color="text.secondary"
                                 component="span"
                                 sx={{
                                   display: 'block',
                                   mt: 0.25,
-                                  fontSize: '0.7rem',
-                                  lineHeight: 1.3,
+                                  lineHeight: 1.4,
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
@@ -247,7 +246,7 @@ export default function SearchDialog({ open, onClose, onSelect, fileItems }: Sea
                         primary={highlightText(item.name, query)}
                         slotProps={{
                           primary: { sx: { fontSize: '0.875rem', lineHeight: 1.3 } },
-                          secondary: { sx: { fontSize: '0.7rem' } },
+                          secondary: { sx: { fontSize: '0.75rem' } },
                         }}
                         secondary={highlightText(item.path, query)}
                       />

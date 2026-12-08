@@ -1,6 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo } from 'react';
-import { EditorState, Compartment } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor } from '@codemirror/view';
+import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  drawSelection,
+  dropCursor,
+  Decoration,
+  ViewPlugin,
+} from '@codemirror/view';
+import type { DecorationSet, ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
@@ -18,7 +29,6 @@ import {
   Link,
   Image,
   AttachFile,
-  Title,
 } from '@mui/icons-material';
 import { attachmentApi } from '../services/api';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -29,63 +39,166 @@ interface Props {
   notePath?: string;
 }
 
+const frontmatterStartLine = Decoration.line({ attributes: { class: 'cm-frontmatter-line cm-frontmatter-start cm-frontmatter-delim' } });
+const frontmatterBodyLine = Decoration.line({ attributes: { class: 'cm-frontmatter-line' } });
+const frontmatterEndLine = Decoration.line({ attributes: { class: 'cm-frontmatter-line cm-frontmatter-end cm-frontmatter-delim' } });
+
+function buildFrontmatterDecorations(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const { doc } = view.state;
+  if (doc.lines < 2) return builder.finish();
+  if (doc.line(1).text.trim() !== '---') return builder.finish();
+
+  let endLine = -1;
+  const maxScan = Math.min(doc.lines, 50);
+  for (let lineNumber = 2; lineNumber <= maxScan; lineNumber++) {
+    const text = doc.line(lineNumber).text.trim();
+    if (text === '---' || text === '...') {
+      endLine = lineNumber;
+      break;
+    }
+  }
+  if (endLine === -1) return builder.finish();
+
+  for (let lineNumber = 1; lineNumber <= endLine; lineNumber++) {
+    const line = doc.line(lineNumber);
+    const deco =
+      lineNumber === 1
+        ? frontmatterStartLine
+        : lineNumber === endLine
+          ? frontmatterEndLine
+          : frontmatterBodyLine;
+    builder.add(line.from, line.from, deco);
+  }
+  return builder.finish();
+}
+
+const frontmatterPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = buildFrontmatterDecorations(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged) {
+        this.decorations = buildFrontmatterDecorations(update.view);
+      }
+    }
+  },
+  {
+    decorations: (value) => value.decorations,
+  },
+);
+
 const createEditorTheme = (isDark: boolean, fontSize: number) => EditorView.theme({
   '&': {
     height: '100%',
     fontSize: `${fontSize}px`,
-    ...(isDark && { backgroundColor: '#1e1e1e' }),
+    backgroundColor: isDark ? '#141619' : '#ffffff',
+    color: isDark ? '#e6edf3' : '#1f2328',
+  },
+  '&.cm-focused': {
+    outline: 'none',
   },
   '.cm-scroller': {
-    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-    lineHeight: '1.6',
+    fontFamily: 'var(--vn-doc-font-family, var(--vn-font-sans))',
+    lineHeight: '1.75',
+    justifyContent: 'center',
+    padding: '0 20px',
   },
   '.cm-content': {
-    padding: '8px 0',
-    caretColor: isDark ? '#fff' : '#000',
+    width: '100%',
+    maxWidth: '760px',
+    flex: '0 1 760px',
+    padding: '28px 16px 96px 12px',
+    caretColor: isDark ? '#e6edf3' : '#1f2328',
+  },
+  '.cm-line': {
+    padding: '1px 6px',
+    borderRadius: '4px',
+  },
+  '.cm-frontmatter-line': {
+    fontFamily: 'var(--vn-font-mono)',
+    fontSize: '0.84em',
+    lineHeight: '1.65',
+    color: isDark ? '#8b949e' : '#59636e',
+    backgroundColor: isDark ? 'rgba(240, 246, 252, 0.035)' : '#f8f9fa',
+    padding: '1px 12px',
+    borderRadius: '0',
+  },
+  '.cm-frontmatter-line span': {
+    fontFamily: 'inherit !important',
+    fontSize: 'inherit !important',
+    fontWeight: '400 !important',
+    color: 'inherit !important',
+    letterSpacing: '0 !important',
+    lineHeight: 'inherit !important',
+  },
+  '.cm-frontmatter-start': {
+    borderTopLeftRadius: '6px',
+    borderTopRightRadius: '6px',
+    paddingTop: '6px',
+  },
+  '.cm-frontmatter-end': {
+    borderBottomLeftRadius: '6px',
+    borderBottomRightRadius: '6px',
+    paddingBottom: '6px',
+  },
+  '.cm-frontmatter-delim': {
+    opacity: '0.55',
   },
   '.cm-gutters': {
-    backgroundColor: isDark ? '#252526' : '#f5f5f5',
-    color: isDark ? '#858585' : '#999',
+    backgroundColor: 'transparent',
+    color: isDark ? 'rgba(240, 246, 252, 0.24)' : 'rgba(15, 23, 42, 0.26)',
     border: 'none',
-    borderRight: isDark ? '1px solid #3c3c3c' : '1px solid #e0e0e0',
+    fontFamily: 'var(--vn-font-mono)',
+    fontSize: '12px',
+    paddingRight: '8px',
+    userSelect: 'none',
+  },
+  '.cm-lineNumbers .cm-gutterElement': {
+    minWidth: '28px',
+    padding: '0 6px 0 0',
   },
   '.cm-activeLineGutter': {
-    backgroundColor: isDark ? '#2a2d2e' : '#e8e8e8',
+    backgroundColor: 'transparent',
+    color: isDark ? 'rgba(240, 246, 252, 0.65)' : 'rgba(15, 23, 42, 0.62)',
   },
   '.cm-activeLine': {
-    backgroundColor: 'transparent',
+    backgroundColor: isDark ? 'rgba(240, 246, 252, 0.03)' : 'rgba(15, 23, 42, 0.028)',
   },
   '.cm-selectionBackground': {
-    backgroundColor: isDark ? '#264f78 !important' : '#b3d4fc !important',
+    backgroundColor: isDark ? 'rgba(82, 156, 202, 0.28) !important' : 'rgba(35, 131, 226, 0.18) !important',
   },
   '&.cm-focused .cm-selectionBackground': {
-    backgroundColor: isDark ? '#264f78 !important' : '#b3d4fc !important',
+    backgroundColor: isDark ? 'rgba(82, 156, 202, 0.32) !important' : 'rgba(35, 131, 226, 0.22) !important',
   },
   '.cm-cursor': {
-    borderLeftColor: isDark ? '#fff' : '#000',
+    borderLeftColor: isDark ? '#e6edf3' : '#1f2328',
+    borderLeftWidth: '1.5px',
   },
 }, { dark: isDark });
 
 const createHighlightStyle = (isDark: boolean) => HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.heading2, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.heading3, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.heading4, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.heading5, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.heading6, fontWeight: 'bold', color: isDark ? '#dcdcaa' : undefined },
-  { tag: tags.strong, fontWeight: 'bold' },
+  { tag: tags.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.35', letterSpacing: '-0.025em', color: isDark ? '#f0f6fc' : '#111827' },
+  { tag: tags.heading2, fontSize: '1.35em', fontWeight: '650', lineHeight: '1.4', letterSpacing: '-0.02em', color: isDark ? '#f0f6fc' : '#111827' },
+  { tag: tags.heading3, fontSize: '1.15em', fontWeight: '600', lineHeight: '1.45', letterSpacing: '-0.01em', color: isDark ? '#e6edf3' : '#1f2328' },
+  { tag: tags.heading4, fontSize: '1.05em', fontWeight: '600', color: isDark ? '#e6edf3' : '#1f2328' },
+  { tag: tags.heading5, fontWeight: '600', color: isDark ? '#c9d1d9' : '#374151' },
+  { tag: tags.heading6, fontWeight: '600', color: isDark ? '#8b949e' : '#59636e' },
+  { tag: tags.strong, fontWeight: '650' },
   { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: tags.link, color: isDark ? '#4fc3f7' : '#1976d2' },
-  { tag: tags.url, color: isDark ? '#4fc3f7' : '#1976d2' },
-  { tag: tags.monospace, fontFamily: 'monospace', color: isDark ? '#ce9178' : undefined },
-  { tag: tags.quote, color: isDark ? '#6a9955' : '#666', fontStyle: 'italic' },
-  { tag: tags.meta, color: isDark ? '#808080' : '#808080' },
-  { tag: tags.processingInstruction, color: isDark ? '#808080' : '#808080' },
-  { tag: tags.comment, color: isDark ? '#6a9955' : '#808080' },
-  { tag: tags.keyword, color: isDark ? '#569cd6' : '#07a' },
-  { tag: tags.string, color: isDark ? '#ce9178' : '#690' },
-  { tag: tags.number, color: isDark ? '#b5cea8' : '#905' },
+  { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.65' },
+  { tag: tags.link, color: isDark ? '#6cb4ff' : '#2383e2', textDecoration: 'underline', textUnderlineOffset: '2px' },
+  { tag: tags.url, color: isDark ? 'rgba(108, 180, 255, 0.72)' : 'rgba(35, 131, 226, 0.75)', fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em' },
+  { tag: tags.monospace, fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em', color: isDark ? '#f08c9a' : '#c43e52' },
+  { tag: tags.quote, color: isDark ? '#8b949e' : '#59636e', fontStyle: 'italic' },
+  { tag: tags.meta, color: isDark ? 'rgba(240, 246, 252, 0.34)' : 'rgba(15, 23, 42, 0.34)', fontWeight: '400' },
+  { tag: tags.processingInstruction, color: isDark ? 'rgba(240, 246, 252, 0.34)' : 'rgba(15, 23, 42, 0.34)', fontWeight: '400' },
+  { tag: tags.comment, color: isDark ? '#7d8590' : '#6e7781' },
+  { tag: tags.keyword, color: isDark ? '#7aa2f7' : '#2f65a5' },
+  { tag: tags.string, color: isDark ? '#9ece6a' : '#3d7a4a' },
+  { tag: tags.number, color: isDark ? '#e0af68' : '#a05a2c' },
 ]);
 
 const themeCompartment = new Compartment();
@@ -319,6 +432,7 @@ export default function MarkdownEditor({ value, onChange, notePath }: Props) {
           indentWithTab,
         ]),
         markdown({ base: markdownLanguage, codeLanguages: languages }),
+        frontmatterPlugin,
         themeCompartment.of(initialConfigRef.current.editorThemeExtension),
         updateListener,
         handlePaste,
@@ -364,80 +478,81 @@ export default function MarkdownEditor({ value, onChange, notePath }: Props) {
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 0.25,
-          px: 1,
-          py: 0.25,
+          gap: 0.375,
+          minHeight: 36,
+          px: 1.5,
+          py: 0.5,
           borderBottom: 1,
           borderColor: 'divider',
-          backgroundColor: 'action.hover',
+          backgroundColor: 'background.paper',
           flexWrap: 'wrap',
         }}
       >
         <Tooltip title="Heading 1">
-          <IconButton size="small" onClick={() => handleHeading(1)} sx={{ p: 0.5 }}>
-            <Title sx={{ fontSize: 16 }} />
+          <IconButton size="small" onClick={() => handleHeading(1)} sx={{ minWidth: 26, height: 26, px: 0.5, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <Box component="span" sx={{ fontSize: '12px', fontWeight: 600, lineHeight: 1 }}>H1</Box>
           </IconButton>
         </Tooltip>
         <Tooltip title="Heading 2">
-          <IconButton size="small" onClick={() => handleHeading(2)} sx={{ p: 0.5 }}>
-            <Box component="span" sx={{ fontSize: '10px', fontWeight: 'bold' }}>H2</Box>
+          <IconButton size="small" onClick={() => handleHeading(2)} sx={{ minWidth: 26, height: 26, px: 0.5, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <Box component="span" sx={{ fontSize: '12px', fontWeight: 600, lineHeight: 1 }}>H2</Box>
           </IconButton>
         </Tooltip>
         <Tooltip title="Heading 3">
-          <IconButton size="small" onClick={() => handleHeading(3)} sx={{ p: 0.5 }}>
-            <Box component="span" sx={{ fontSize: '10px', fontWeight: 'bold' }}>H3</Box>
+          <IconButton size="small" onClick={() => handleHeading(3)} sx={{ minWidth: 26, height: 26, px: 0.5, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <Box component="span" sx={{ fontSize: '12px', fontWeight: 600, lineHeight: 1 }}>H3</Box>
           </IconButton>
         </Tooltip>
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
+        <Divider orientation="vertical" sx={{ mx: 0.5, height: 16, alignSelf: 'center' }} />
         <Tooltip title="Bold (Ctrl+B)">
-          <IconButton size="small" onClick={handleBold} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleBold} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <FormatBold sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Italic (Ctrl+I)">
-          <IconButton size="small" onClick={handleItalic} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleItalic} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <FormatItalic sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Strikethrough">
-          <IconButton size="small" onClick={handleStrikethrough} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleStrikethrough} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <StrikethroughS sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Code">
-          <IconButton size="small" onClick={handleCode} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleCode} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <Code sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
+        <Divider orientation="vertical" sx={{ mx: 0.5, height: 16, alignSelf: 'center' }} />
         <Tooltip title="Quote">
-          <IconButton size="small" onClick={handleQuote} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleQuote} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <FormatQuote sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Bullet List">
-          <IconButton size="small" onClick={handleBulletList} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleBulletList} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <FormatListBulleted sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Numbered List">
-          <IconButton size="small" onClick={handleNumberedList} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleNumberedList} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <FormatListNumbered sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
+        <Divider orientation="vertical" sx={{ mx: 0.5, height: 16, alignSelf: 'center' }} />
         <Tooltip title="Link">
-          <IconButton size="small" onClick={handleLink} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleLink} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <Link sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Upload Image">
-          <IconButton size="small" onClick={handleImageClick} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleImageClick} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <Image sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Upload Attachment">
-          <IconButton size="small" onClick={handleAttachmentClick} sx={{ p: 0.5 }}>
+          <IconButton size="small" onClick={handleAttachmentClick} sx={{ width: 26, height: 26, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
             <AttachFile sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>

@@ -54,7 +54,7 @@ function ConflictDialog({ open, onClose, detail, onForceOverwrite, onDiscard }: 
             File size: {detail.size} bytes
           </Typography>
           {detail.preview && (
-            <Typography variant="body2" sx={{ mt: 1, fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
+            <Typography variant="body2" sx={{ mt: 1, fontFamily: 'var(--vn-font-mono)', whiteSpace: 'pre-wrap' }}>
               Preview: {detail.preview}
             </Typography>
           )}
@@ -216,15 +216,26 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
       flexDirection: 'column',
       bgcolor: 'background.paper',
     }}>
-      <Box sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+      <Box
+        sx={{
+          px: 2,
+          height: 44,
+          flexShrink: 0,
+          borderBottom: 1,
+          borderColor: 'divider',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 0.5,
+        }}
+      >
         {sidebarCollapsed && (
           <Tooltip title="Expand sidebar">
             <IconButton onClick={onExpandSidebar} size="small">
-              <MenuIcon sx={{ fontSize: 20 }} />
+              <MenuIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         )}
-        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <Typography variant="subtitle1" noWrap>
             {note.title || fullNotePath.split('/').pop()}
           </Typography>
@@ -239,7 +250,7 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
                 '&:hover': { color: isPathCopied ? 'success.main' : 'text.secondary' },
               }}
             >
-              {isPathCopied ? <CheckIcon sx={{ fontSize: 14 }} /> : <ContentCopyIcon sx={{ fontSize: 14 }} />}
+              {isPathCopied ? <CheckIcon sx={{ fontSize: 15 }} /> : <ContentCopyIcon sx={{ fontSize: 15 }} />}
             </IconButton>
           </Tooltip>
           {isDirty && (
@@ -247,11 +258,20 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
               label="Unsaved"
               size="small"
               color="warning"
-              sx={{ fontSize: '0.7rem', height: 20, flexShrink: 0 }}
+              variant="outlined"
+              sx={{ fontSize: '0.75rem', height: 20, flexShrink: 0 }}
             />
           )}
         </Box>
-        <Tabs value={mode} onChange={(_, v) => { setMode(v); localStorage.setItem(EDITOR_MODE_KEY, v); }} sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, minWidth: 40, p: 0.75 } }}>
+        <Tabs
+          value={mode}
+          onChange={(_, v) => { setMode(v); localStorage.setItem(EDITOR_MODE_KEY, v); }}
+          sx={{
+            minHeight: 32,
+            mr: 0.5,
+            '& .MuiTab-root': { minHeight: 32, minWidth: 36, p: 0.625 },
+          }}
+        >
           <Tab
             icon={
               <Tooltip title="Edit">
@@ -270,18 +290,18 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
           />
         </Tabs>
         <Tooltip title="Version History">
-          <IconButton onClick={() => setHistoryOpen(true)} size="small">
-            <HistoryIcon sx={{ fontSize: 20 }} />
+          <IconButton onClick={() => setHistoryOpen(true)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <HistoryIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Attachments">
-          <IconButton onClick={() => setAttachmentOpen(true)} size="small">
-            <AttachFileIcon sx={{ fontSize: 20 }} />
+          <IconButton onClick={() => setAttachmentOpen(true)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <AttachFileIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Export">
-          <IconButton onClick={() => setExportOpen(true)} size="small">
-            <ExportIcon sx={{ fontSize: 20 }} />
+          <IconButton onClick={() => setExportOpen(true)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+            <ExportIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -303,7 +323,7 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
               border: '1px solid',
               borderColor: saveToast.success ? 'success.light' : 'error.light',
               color: 'text.primary',
-              fontSize: '0.8rem',
+              fontSize: '0.8125rem',
               fontWeight: 500,
               whiteSpace: 'nowrap',
               boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
@@ -328,7 +348,7 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
           <Tooltip title="Save">
             <span>
               <IconButton ref={saveButtonRef} onClick={handleSave} disabled={saving} color="primary" size="small">
-                <SaveIcon sx={{ fontSize: 20 }} />
+                <SaveIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -343,8 +363,10 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
           />
         ) : (
           <Box sx={{ height: '100%', display: 'flex' }}>
-            <Box ref={previewContainerRef} sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
-              <MarkdownRenderer content={content} notePath={note.path} />
+            <Box ref={previewContainerRef} sx={{ flexGrow: 1, overflow: 'auto' }}>
+              <Box sx={{ maxWidth: 780, mx: 'auto', px: { xs: 2.5, sm: 5 }, py: 4 }}>
+                <MarkdownRenderer content={content} notePath={note.path} />
+              </Box>
             </Box>
             <TableOfContents containerRef={previewContainerRef} />
           </Box>

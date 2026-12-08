@@ -49,10 +49,11 @@ function renderTreeItem(node: PublicTreeItem): React.ReactNode {
     <TreeItem
       key={node.path}
       itemId={node.path}
+      sx={{ '& > .MuiTreeItem-content': { py: 0.25, pr: 0.75, minHeight: 28, borderRadius: '6px' } }}
       label={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden' }}>
-          {node.type === 'folder' ? <FolderIcon fontSize="small" color="primary" /> : <FileIcon fontSize="small" />}
-          <Typography variant="body2" noWrap sx={{ flexGrow: 1, fontSize: '0.8rem' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, overflow: 'hidden' }}>
+          {node.type === 'folder' ? <FolderIcon sx={{ fontSize: 16 }} color="primary" /> : <FileIcon sx={{ fontSize: 16, color: 'text.secondary' }} />}
+          <Typography variant="body2" noWrap sx={{ flexGrow: 1 }}>
             {displayName}
           </Typography>
         </Box>
@@ -252,18 +253,19 @@ function PublicNotebook({ notebook }: { notebook: string | undefined }) {
             flexDirection: 'column',
             borderRight: '1px solid',
             borderColor: 'divider',
+            bgcolor: 'background.default',
           },
         }}
       >
         {/* Header: Logo + Site Name + Collapse Button */}
-        <Box sx={{ px: 1.5, py: 1, display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider', minHeight: 48 }}>
-          <Box component="img" src="/favicon.svg" sx={{ width: 24, height: 24, minWidth: 24, minHeight: 24, maxWidth: 24, maxHeight: 24, flexShrink: 0, borderRadius: '4px' }} />
-          <Typography variant="subtitle1" noWrap sx={{ flexGrow: 1, fontWeight: 500 }}>
+        <Box sx={{ px: 1.5, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider' }}>
+          <Box component="img" src="/favicon.svg" sx={{ width: 20, height: 20, minWidth: 20, minHeight: 20, maxWidth: 20, maxHeight: 20, flexShrink: 0, borderRadius: '4px' }} />
+          <Typography variant="subtitle1" noWrap sx={{ flexGrow: 1 }}>
             {siteName}
           </Typography>
           <Tooltip title="Collapse sidebar">
-            <IconButton onClick={() => setDrawerOpen(false)} size="small">
-              <MenuOpenIcon fontSize="small" />
+            <IconButton onClick={() => setDrawerOpen(false)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+              <MenuOpenIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -311,11 +313,11 @@ function PublicNotebook({ notebook }: { notebook: string | undefined }) {
         }}
       >
         {/* Top bar with breadcrumbs */}
-        <Box sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, bgcolor: 'background.paper', minHeight: 48 }}>
+        <Box sx={{ px: 2, height: 44, flexShrink: 0, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, bgcolor: 'background.paper' }}>
           {!drawerOpen && (
             <Tooltip title="Expand sidebar">
               <IconButton onClick={() => setDrawerOpen(true)} size="small">
-                <MenuIcon fontSize="small" />
+                <MenuIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
           )}
@@ -325,23 +327,26 @@ function PublicNotebook({ notebook }: { notebook: string | undefined }) {
         </Box>
 
         {/* Content */}
-        <Box sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
+        <Box sx={{ flexGrow: 1, overflow: 'auto', bgcolor: 'background.paper' }}>
           {content?.type === 'note' && !Array.isArray(content.data) && (
-            <Box sx={{ display: 'flex', gap: 2, height: '100%' }}>
-              <Paper ref={contentContainerRef} sx={{ p: 3, flexGrow: 1, overflow: 'auto' }}>
-                <MarkdownRenderer
-                  content={content.data.content || ''}
-                  notePath={content.data.path}
-                  isPublic={true}
-                  notebook={notebook}
-                />
-              </Paper>
+            <Box sx={{ display: 'flex', height: '100%' }}>
+              <Box ref={contentContainerRef} sx={{ flexGrow: 1, overflow: 'auto' }}>
+                <Box sx={{ maxWidth: 780, mx: 'auto', px: { xs: 2.5, sm: 5 }, py: 4 }}>
+                  <MarkdownRenderer
+                    content={content.data.content || ''}
+                    notePath={content.data.path}
+                    isPublic={true}
+                    notebook={notebook}
+                  />
+                </Box>
+              </Box>
               <TableOfContents containerRef={contentContainerRef} isPublic />
             </Box>
           )}
 
           {content?.type === 'folder' && Array.isArray(content.data) && (
-            <Paper>
+            <Box sx={{ maxWidth: 780, mx: 'auto', px: { xs: 2.5, sm: 5 }, py: 4 }}>
+              <Paper variant="outlined" sx={{ borderRadius: 2 }}>
               <List>
                 {content.data.length === 0 ? (
                   <ListItem>
@@ -360,6 +365,7 @@ function PublicNotebook({ notebook }: { notebook: string | undefined }) {
                 )}
               </List>
             </Paper>
+            </Box>
           )}
 
           {!content && (

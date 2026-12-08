@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   Box, List, ListItem, ListItemText, ListItemSecondaryAction, IconButton,
   Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
-  Switch, FormControlLabel, Typography, Alert, Chip
+  Switch, FormControlLabel, Typography, Alert, Chip, CircularProgress, Tooltip
 } from '@mui/material';
 import { Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon } from '@mui/icons-material';
 import { userApi, type User } from '../services/api';
@@ -210,7 +210,11 @@ export default function UserManagement() {
   };
 
   if (loading) {
-    return <Typography>Loading...</Typography>;
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+        <CircularProgress size={24} />
+      </Box>
+    );
   }
 
   return (
@@ -221,35 +225,42 @@ export default function UserManagement() {
         <Typography variant="body2" color="text.secondary">
           Manage users who can access this ValeNote instance.
         </Typography>
-        <Button startIcon={<AddIcon />} variant="outlined" onClick={handleCreate}>
+        <Button startIcon={<AddIcon sx={{ fontSize: 16 }} />} variant="outlined" onClick={handleCreate}>
           Add User
         </Button>
       </Box>
 
-      <List>
-        {users.map((user) => (
-          <ListItem key={user.id} divider>
+      <List disablePadding>
+        {users.map((user, index) => (
+          <ListItem key={user.id} divider={index < users.length - 1} sx={{ px: 0, py: 1.25, pr: 10 }}>
             <ListItemText
               primary={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  {user.username}
-                  {user.is_admin && <Chip label="Admin" size="small" color="primary" />}
+                  <Typography variant="body1" sx={{ fontWeight: 500 }}>{user.username}</Typography>
+                  {user.is_admin && <Chip label="Admin" size="small" color="primary" variant="outlined" />}
                   {user.id === currentUser?.id && <Chip label="You" size="small" variant="outlined" />}
                 </Box>
               }
               secondary={user.email || 'No email'}
             />
-            <ListItemSecondaryAction>
-              <IconButton onClick={() => handleEdit(user)} size="small">
-                <EditIcon />
-              </IconButton>
-              <IconButton
-                onClick={() => setDeleteConfirm(user)}
-                size="small"
-                disabled={user.id === currentUser?.id}
-              >
-                <DeleteIcon />
-              </IconButton>
+            <ListItemSecondaryAction sx={{ right: 0, display: 'flex', alignItems: 'center', gap: 0.25 }}>
+              <Tooltip title="Edit">
+                <IconButton onClick={() => handleEdit(user)} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                  <EditIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Delete">
+                <span>
+                  <IconButton
+                    onClick={() => setDeleteConfirm(user)}
+                    size="small"
+                    disabled={user.id === currentUser?.id}
+                    sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                  >
+                    <DeleteIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
             </ListItemSecondaryAction>
           </ListItem>
         ))}

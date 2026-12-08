@@ -47,8 +47,20 @@ export default function LoginPage() {
         bgcolor: 'background.default',
       }}
     >
-      <Card sx={{ width: 400, maxWidth: '90%' }}>
-        <CardContent>
+      <Card
+        elevation={0}
+        sx={{
+          width: 380,
+          maxWidth: '90%',
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 3,
+        }}
+      >
+        <CardContent sx={{ p: 3.5 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}>
+            <Box component="img" src="/favicon.svg" sx={{ width: 36, height: 36, borderRadius: '8px' }} />
+          </Box>
           <Typography variant="h4" align="center" gutterBottom>
             {siteName}
           </Typography>
