@@ -132,8 +132,8 @@ const markdownStyles = {
   },
   '& p': { mt: 0, mb: 1.5, lineHeight: 1.75 },
   '& :not(pre) > code': {
-    bgcolor: 'action.hover',
-    color: (theme: { palette?: { mode?: string } }) => (theme.palette?.mode === 'dark' ? '#f08c9a' : '#c43e52'),
+    bgcolor: 'var(--vn-code-bg, rgba(25, 118, 210, 0.08))',
+    color: 'var(--vn-code-color, #1461ac)',
     px: '0.38em',
     py: '0.12em',
     borderRadius: '4px',

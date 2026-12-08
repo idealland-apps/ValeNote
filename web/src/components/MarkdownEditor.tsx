@@ -168,10 +168,10 @@ const createEditorTheme = (isDark: boolean, fontSize: number) => EditorView.them
     backgroundColor: isDark ? 'rgba(240, 246, 252, 0.03)' : 'rgba(15, 23, 42, 0.028)',
   },
   '.cm-selectionBackground': {
-    backgroundColor: isDark ? 'rgba(82, 156, 202, 0.28) !important' : 'rgba(35, 131, 226, 0.18) !important',
+    backgroundColor: 'var(--vn-selection-bg, rgba(25, 118, 210, 0.16)) !important',
   },
   '&.cm-focused .cm-selectionBackground': {
-    backgroundColor: isDark ? 'rgba(82, 156, 202, 0.32) !important' : 'rgba(35, 131, 226, 0.22) !important',
+    backgroundColor: 'var(--vn-selection-bg-focused, rgba(25, 118, 210, 0.22)) !important',
   },
   '.cm-cursor': {
     borderLeftColor: isDark ? '#e6edf3' : '#1f2328',
@@ -189,9 +189,9 @@ const createHighlightStyle = (isDark: boolean) => HighlightStyle.define([
   { tag: tags.strong, fontWeight: '650' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.65' },
-  { tag: tags.link, color: isDark ? '#6cb4ff' : '#2383e2', textDecoration: 'underline', textUnderlineOffset: '2px' },
-  { tag: tags.url, color: isDark ? 'rgba(108, 180, 255, 0.72)' : 'rgba(35, 131, 226, 0.75)', fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em' },
-  { tag: tags.monospace, fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em', color: isDark ? '#f08c9a' : '#c43e52' },
+  { tag: tags.link, color: 'var(--vn-link-color, #1976d2)', textDecoration: 'underline', textUnderlineOffset: '2px' },
+  { tag: tags.url, color: 'var(--vn-link-url-color, rgba(25, 118, 210, 0.78))', fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em' },
+  { tag: tags.monospace, fontFamily: 'var(--vn-font-mono)', fontSize: '0.88em', color: 'var(--vn-code-color, #1461ac)' },
   { tag: tags.quote, color: isDark ? '#8b949e' : '#59636e', fontStyle: 'italic' },
   { tag: tags.meta, color: isDark ? 'rgba(240, 246, 252, 0.34)' : 'rgba(15, 23, 42, 0.34)', fontWeight: '400' },
   { tag: tags.processingInstruction, color: isDark ? 'rgba(240, 246, 252, 0.34)' : 'rgba(15, 23, 42, 0.34)', fontWeight: '400' },

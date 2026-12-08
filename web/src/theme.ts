@@ -20,12 +20,19 @@ export const EDITOR_FONT_STACKS: Record<EditorFontFamily, string> = {
 
 function createBaseTheme(
   mode: 'light' | 'dark',
+  primaryColor = '#1976d2',
   editorFontFamily: EditorFontFamily = 'sans',
   editorFontSize = 15,
 ): ThemeOptions {
   const isDark = mode === 'dark';
   const scrollbarThumb = isDark ? 'rgba(240, 246, 252, 0.14)' : 'rgba(15, 23, 42, 0.14)';
   const scrollbarThumbHover = isDark ? 'rgba(240, 246, 252, 0.26)' : 'rgba(15, 23, 42, 0.26)';
+  const codeColor = isDark ? lightenColor(primaryColor, 0.42) : darkenColor(primaryColor, 0.18);
+  const codeBg = isDark ? hexToRgba(primaryColor, 0.16) : hexToRgba(primaryColor, 0.08);
+  const linkColor = isDark ? lightenColor(primaryColor, 0.35) : primaryColor;
+  const linkUrlColor = isDark ? hexToRgba(lightenColor(primaryColor, 0.35), 0.75) : hexToRgba(primaryColor, 0.78);
+  const selectionBg = isDark ? hexToRgba(primaryColor, 0.28) : hexToRgba(primaryColor, 0.16);
+  const selectionBgFocused = isDark ? hexToRgba(primaryColor, 0.34) : hexToRgba(primaryColor, 0.22);
 
   return {
     shape: {
@@ -90,6 +97,12 @@ function createBaseTheme(
             '--vn-font-mono': FONT_MONO,
             '--vn-doc-font-family': EDITOR_FONT_STACKS[editorFontFamily],
             '--vn-doc-font-size': `${editorFontSize}px`,
+            '--vn-code-color': codeColor,
+            '--vn-code-bg': codeBg,
+            '--vn-link-color': linkColor,
+            '--vn-link-url-color': linkUrlColor,
+            '--vn-selection-bg': selectionBg,
+            '--vn-selection-bg-focused': selectionBgFocused,
           },
           body: {
             overscrollBehavior: 'none',
@@ -359,7 +372,7 @@ export const getTheme = (
   const isDark = mode === 'dark';
 
   return createTheme({
-    ...createBaseTheme(mode, editorFontFamily, editorFontSize),
+    ...createBaseTheme(mode, color, editorFontFamily, editorFontSize),
     palette: {
       mode,
       primary: {
@@ -391,10 +404,35 @@ export const getTheme = (
 export const lightTheme = getTheme('light');
 export const darkTheme = getTheme('dark');
 
+function parseHex(hex: string): [number, number, number] {
+  let cleaned = hex.replace('#', '').trim();
+  if (cleaned.length === 3) {
+    cleaned = cleaned.split('').map((ch) => ch + ch).join('');
+  }
+  const num = parseInt(cleaned, 16);
+  if (Number.isNaN(num)) {
+    return [25, 118, 210];
+  }
+  return [(num >> 16) & 0xff, (num >> 8) & 0xff, num & 0xff];
+}
+
 function lightenColor(hex: string, amount: number): string {
-  const num = parseInt(hex.replace('#', ''), 16);
-  const r = Math.min(255, Math.floor((num >> 16) + (255 - (num >> 16)) * amount));
-  const g = Math.min(255, Math.floor(((num >> 8) & 0x00FF) + (255 - ((num >> 8) & 0x00FF)) * amount));
-  const b = Math.min(255, Math.floor((num & 0x0000FF) + (255 - (num & 0x0000FF)) * amount));
+  const [red, green, blue] = parseHex(hex);
+  const r = Math.min(255, Math.floor(red + (255 - red) * amount));
+  const g = Math.min(255, Math.floor(green + (255 - green) * amount));
+  const b = Math.min(255, Math.floor(blue + (255 - blue) * amount));
   return `#${(r << 16 | g << 8 | b).toString(16).padStart(6, '0')}`;
+}
+
+function darkenColor(hex: string, amount: number): string {
+  const [red, green, blue] = parseHex(hex);
+  const r = Math.max(0, Math.floor(red * (1 - amount)));
+  const g = Math.max(0, Math.floor(green * (1 - amount)));
+  const b = Math.max(0, Math.floor(blue * (1 - amount)));
+  return `#${(r << 16 | g << 8 | b).toString(16).padStart(6, '0')}`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const [red, green, blue] = parseHex(hex);
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }

@@ -121,7 +121,7 @@ export default function ExportDialog({ open, onClose, noteTitle, content, notePa
     h2 { font-size: 1.45em; font-weight: 650; line-height: 1.35; }
     h3 { font-size: 1.2em; font-weight: 600; line-height: 1.4; }
     pre { background: #f8f9fa; border: 1px solid rgba(15, 23, 42, 0.08); padding: 14px 16px; border-radius: 8px; overflow-x: auto; }
-    code { background: rgba(15, 23, 42, 0.05); color: #c43e52; padding: 0.15em 0.38em; border-radius: 4px; font-family: ${FONT_MONO}; font-size: 0.86em; }
+    code { background: rgba(25, 118, 210, 0.08); color: #1461ac; padding: 0.15em 0.38em; border-radius: 4px; font-family: ${FONT_MONO}; font-size: 0.86em; }
     pre code { background: none; color: inherit; padding: 0; }
     blockquote { border-left: 3px solid rgba(15, 23, 42, 0.14); margin: 1.2em 0; padding-left: 16px; color: #59636e; }
     img { max-width: 100%; height: auto; border-radius: 6px; }
