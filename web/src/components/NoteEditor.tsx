@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Typography, IconButton, Tabs, Tab, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Tooltip } from '@mui/material';
-import { Save as SaveIcon, Edit as EditIcon, Visibility as ViewIcon, History as HistoryIcon, AttachFile as AttachFileIcon, FileDownload as ExportIcon, Menu as MenuIcon, CheckCircle as CheckCircleIcon, Error as ErrorIcon } from '@mui/icons-material';
+import { Save as SaveIcon, Edit as EditIcon, Visibility as ViewIcon, History as HistoryIcon, AttachFile as AttachFileIcon, FileDownload as ExportIcon, Menu as MenuIcon, CheckCircle as CheckCircleIcon, Error as ErrorIcon, ContentCopy as ContentCopyIcon, Check as CheckIcon } from '@mui/icons-material';
 import { useNoteStore, ConflictError } from '../stores/noteStore';
 import type { Note, ConflictDetail } from '../services/api';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -10,6 +10,7 @@ import AttachmentManagerDialog from './AttachmentManagerDialog';
 import ExportDialog from './ExportDialog';
 import TableOfContents from './TableOfContents';
 import { formatTimestamp } from '../utils/time';
+import { copyTextToClipboard, normalizeNotePath } from '../utils/clipboard';
 
 interface Props {
   note: Note;
@@ -92,17 +93,33 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
   const [attachmentOpen, setAttachmentOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [saveToast, setSaveToast] = useState<{ show: boolean; success: boolean; message: string }>({ show: false, success: true, message: '' });
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [conflictDialog, setConflictDialog] = useState<{ open: boolean; detail: ConflictDetail | null }>({ open: false, detail: null });
   const { updateNote, forceUpdateNote, loadNote, setDirtyChecker, clearDirtyChecker } = useNoteStore();
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const saveToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const fullNotePath = normalizeNotePath(note.path);
+  const isPathCopied = copiedPath === fullNotePath;
   const isDirty = content !== (note.content || '');
 
   useEffect(() => {
     setDirtyChecker(() => isDirty);
     return () => clearDirtyChecker();
   }, [isDirty, setDirtyChecker, clearDirtyChecker]);
+
+  useEffect(() => {
+    return () => {
+      if (saveToastTimerRef.current !== null) {
+        clearTimeout(saveToastTimerRef.current);
+      }
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -115,10 +132,32 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
-  const showSaveToast = (success: boolean, message: string) => {
+  const showSaveToast = useCallback((success: boolean, message: string) => {
     setSaveToast({ show: true, success, message });
-    setTimeout(() => setSaveToast(prev => ({ ...prev, show: false })), 3000);
-  };
+    if (saveToastTimerRef.current !== null) {
+      clearTimeout(saveToastTimerRef.current);
+    }
+    saveToastTimerRef.current = setTimeout(() => {
+      setSaveToast(prev => ({ ...prev, show: false }));
+      saveToastTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  const handleCopyPath = useCallback(async () => {
+    try {
+      await copyTextToClipboard(fullNotePath);
+      setCopiedPath(fullNotePath);
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+      }
+      copyResetTimerRef.current = setTimeout(() => {
+        setCopiedPath(null);
+        copyResetTimerRef.current = null;
+      }, 2000);
+    } catch {
+      showSaveToast(false, 'Failed to copy path');
+    }
+  }, [fullNotePath, showSaveToast]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -134,7 +173,7 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
     } finally {
       setSaving(false);
     }
-  }, [note.path, content, updateNote]);
+  }, [note.path, content, updateNote, showSaveToast]);
 
   const handleForceOverwrite = async () => {
     setConflictDialog({ open: false, detail: null });
@@ -185,17 +224,33 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
             </IconButton>
           </Tooltip>
         )}
-        <Typography variant="subtitle1" sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-          {note.title || note.path.split('/').pop()}
+        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Typography variant="subtitle1" noWrap>
+            {note.title || fullNotePath.split('/').pop()}
+          </Typography>
+          <Tooltip title={isPathCopied ? 'Copied!' : `Copy full path (${fullNotePath})`}>
+            <IconButton
+              aria-label="Copy full path"
+              onClick={handleCopyPath}
+              size="small"
+              sx={{
+                p: 0.375,
+                color: isPathCopied ? 'success.main' : 'text.disabled',
+                '&:hover': { color: isPathCopied ? 'success.main' : 'text.secondary' },
+              }}
+            >
+              {isPathCopied ? <CheckIcon sx={{ fontSize: 14 }} /> : <ContentCopyIcon sx={{ fontSize: 14 }} />}
+            </IconButton>
+          </Tooltip>
           {isDirty && (
             <Chip
               label="Unsaved"
               size="small"
               color="warning"
-              sx={{ fontSize: '0.7rem', height: 20 }}
+              sx={{ fontSize: '0.7rem', height: 20, flexShrink: 0 }}
             />
           )}
-        </Typography>
+        </Box>
         <Tabs value={mode} onChange={(_, v) => { setMode(v); localStorage.setItem(EDITOR_MODE_KEY, v); }} sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, minWidth: 40, p: 0.75 } }}>
           <Tab
             icon={
@@ -231,32 +286,43 @@ export default function NoteEditor({ note, sidebarCollapsed, onExpandSidebar }: 
         </Tooltip>
         <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <Box
+            role="status"
+            aria-live="polite"
+            data-testid="save-toast"
             sx={{
               position: 'absolute',
-              right: '100%',
-              mr: 0.5,
-              px: 5,
-              py: 0.75,
-              borderRadius: 1,
-              bgcolor: saveToast.success ? 'success.light' : 'error.light',
-              color: 'white',
-              fontSize: '0.85rem',
+              top: 'calc(100% + 10px)',
+              right: 0,
+              zIndex: 1200,
+              px: 1.5,
+              py: 0.5,
+              borderRadius: '999px',
+              bgcolor: (theme) =>
+                theme.palette.mode === 'dark' ? 'rgba(30, 32, 36, 0.92)' : 'rgba(255, 255, 255, 0.94)',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid',
+              borderColor: saveToast.success ? 'success.light' : 'error.light',
+              color: 'text.primary',
+              fontSize: '0.8rem',
               fontWeight: 500,
               whiteSpace: 'nowrap',
-              boxShadow: 2,
-              overflow: 'hidden',
-              transformOrigin: 'right center',
-              transform: saveToast.show ? 'scaleX(1)' : 'scaleX(0)',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
+              pointerEvents: 'none',
+              transformOrigin: 'top right',
+              transform: saveToast.show ? 'translateY(0) scale(1)' : 'translateY(-6px) scale(0.96)',
               opacity: saveToast.show ? 1 : 0,
-              transition: 'transform 0.25s ease-out, opacity 0.2s ease-out',
-              minWidth: 200,
+              transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 0.75,
+              gap: 0.625,
             }}
           >
-            {saveToast.success ? <CheckCircleIcon sx={{ fontSize: 18 }} /> : <ErrorIcon sx={{ fontSize: 18 }} />}
+            {saveToast.success ? (
+              <CheckCircleIcon sx={{ fontSize: 16, color: 'success.main' }} />
+            ) : (
+              <ErrorIcon sx={{ fontSize: 16, color: 'error.main' }} />
+            )}
             {saveToast.message}
           </Box>
           <Tooltip title="Save">

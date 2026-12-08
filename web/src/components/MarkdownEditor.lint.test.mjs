@@ -251,9 +251,10 @@ test('authenticated images reset loading, ignore obsolete requests and recover a
   current.cleanup();
 });
 
-test('note save success feedback lasts three seconds', async () => {
+test('note save success feedback floats in and lasts two seconds', async () => {
   const h = hooks();
   const timers = [];
+  const cleared = [];
   const store = { updateNote: async () => {}, forceUpdateNote() {}, loadNote() {}, setDirtyChecker() {}, clearDirtyChecker() {} };
   const { default: Editor } = load('./NoteEditor.tsx', {
     react: h.react, '@mui/material': presentation, '@mui/icons-material': presentation,
@@ -261,20 +262,25 @@ test('note save success feedback lasts three seconds', async () => {
     './MarkdownEditor': {}, './MarkdownRenderer': {}, './VersionHistoryDialog': {},
     './AttachmentManagerDialog': {}, './ExportDialog': {}, './TableOfContents': {},
     '../utils/time': { formatTimestamp: value => value },
+    '../utils/clipboard': { normalizeNotePath: p => p.replace(/\\/g, '/').replace(/^\/+/, ''), copyTextToClipboard: async () => {} },
   }, {
     localStorage: { getItem: () => 'edit' },
     window: { addEventListener() {}, removeEventListener() {} },
     setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeout: id => { cleared.push(id); },
   });
   const props = { note: { path: 'book/test.md', content: 'saved text' } };
   let tree = h.render(Editor, props);
-  await nodes(tree, node => node.type === 'IconButton' && node.props.onClick?.constructor.name === 'AsyncFunction')[0].props.onClick();
+  await nodes(tree, node => node.type === 'IconButton' && node.props.color === 'primary' && node.props.onClick?.constructor.name === 'AsyncFunction')[0].props.onClick();
   tree = h.render(Editor, props);
-  assert.equal(nodes(tree, node => node.type === 'Box' && node.props.sx?.transform === 'scaleX(1)').length, 1);
-  assert.equal(timers.at(-1).delay, 3000);
+  const toast = () => nodes(tree, node => node.type === 'Box' && node.props['data-testid'] === 'save-toast')[0];
+  assert.equal(toast().props.sx.opacity, 1);
+  assert.equal(toast().props.sx.transform, 'translateY(0) scale(1)');
+  assert.equal(timers.at(-1).delay, 2000);
   timers.at(-1).callback();
   tree = h.render(Editor, props);
-  assert.equal(nodes(tree, node => node.type === 'Box' && node.props.sx?.transform === 'scaleX(1)').length, 0);
+  assert.equal(toast().props.sx.opacity, 0);
+  assert.equal(toast().props.sx.transform, 'translateY(-6px) scale(0.96)');
   h.cleanup();
 });
 
@@ -291,6 +297,7 @@ test('note prop changes are reflected before effects and unchanged props preserv
     './MarkdownEditor': { default: MarkdownEditor }, './MarkdownRenderer': {},
     './VersionHistoryDialog': {}, './AttachmentManagerDialog': {}, './ExportDialog': {}, './TableOfContents': {},
     '../utils/time': { formatTimestamp: value => value },
+    '../utils/clipboard': { normalizeNotePath: p => p.replace(/\\/g, '/').replace(/^\/+/, ''), copyTextToClipboard: async () => {} },
   }, { localStorage: { getItem: () => 'edit' }, window: { addEventListener: (key, fn) => events.set(key, fn), removeEventListener: key => events.delete(key) } });
   let props = { note: { path: 'book/a.md', content: 'first' } };
   let tree = h.render(Editor, props);

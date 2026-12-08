@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Box, Drawer, Typography, IconButton, Divider, TextField, InputAdornment, CircularProgress, useMediaQuery, useTheme, Tooltip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Alert } from '@mui/material';
+import { Box, Drawer, Typography, IconButton, Divider, TextField, InputAdornment, CircularProgress, useMediaQuery, useTheme, Tooltip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Alert, Snackbar } from '@mui/material';
 import { Menu as MenuIcon, Search as SearchIcon, Logout as LogoutIcon, Settings as AppSettingsIcon, MenuOpen as MenuOpenIcon, Refresh as RefreshIcon, CreateNewFolder as NewNotebookIcon, UnfoldLess as CollapseIcon } from '@mui/icons-material';
 import { useAuthStore } from '../stores/authStore';
 import { useNoteStore, getSavedNotePath } from '../stores/noteStore';
@@ -16,6 +16,7 @@ import NotebookSettingsDialog from '../components/NotebookSettingsDialog';
 import SettingsDialog from '../components/SettingsDialog';
 import SearchDialog from '../components/SearchDialog';
 import type { Notebook } from '../services/api';
+import { copyTextToClipboard, normalizeNotePath } from '../utils/clipboard';
 
 const DEFAULT_DRAWER_WIDTH = 280;
 const MIN_DRAWER_WIDTH = 180;
@@ -90,6 +91,11 @@ export default function MainPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ path: string; name: string; type: 'file' | 'folder'; isNotebook: boolean } | null>(null);
   const [clipboardPath, setClipboardPath] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
+    open: false,
+    message: '',
+    severity: 'success',
+  });
   const [fileTreeError, setFileTreeError] = useState<string | null>(null);
   const fileTreeRef = useRef<FileTreeHandle>(null);
 
@@ -208,6 +214,16 @@ export default function MainPage() {
 
   const handleCopy = useCallback((path: string) => {
     setClipboardPath(path);
+  }, []);
+
+  const handleCopyPath = useCallback(async (path: string) => {
+    const fullPath = normalizeNotePath(path);
+    try {
+      await copyTextToClipboard(fullPath);
+      setCopyFeedback({ open: true, message: `Copied path: ${fullPath}`, severity: 'success' });
+    } catch {
+      setCopyFeedback({ open: true, message: 'Failed to copy path', severity: 'error' });
+    }
   }, []);
 
   const handlePaste = useCallback(async (targetPath: string) => {
@@ -356,6 +372,7 @@ export default function MainPage() {
               onRename={handleRename}
               onDelete={handleDelete}
               onCopy={handleCopy}
+              onCopyPath={handleCopyPath}
               onPaste={handlePaste}
               onMove={handleMove}
               onNotebookSettings={handleNotebookSettings}
@@ -497,6 +514,20 @@ export default function MainPage() {
           <Button onClick={() => { setLogoutConfirmOpen(false); logout(); }} color="error">Logout</Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={copyFeedback.open}
+        autoHideDuration={2000}
+        onClose={() => setCopyFeedback(prev => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity={copyFeedback.severity}
+          onClose={() => setCopyFeedback(prev => ({ ...prev, open: false }))}
+        >
+          {copyFeedback.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

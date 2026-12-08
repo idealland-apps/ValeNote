@@ -13,6 +13,7 @@ import {
   CreateNewFolder as NewFolderIcon,
   NoteAdd as NewFileIcon,
   ContentCopy as CopyIcon,
+  CopyAll as CopyPathIcon,
   ContentPaste as PasteIcon,
   DriveFileRenameOutline as RenameIcon,
   Delete as DeleteIcon,
@@ -194,6 +195,7 @@ export interface FileTreeProps {
   onRename: (path: string, type: 'file' | 'folder', isNotebook: boolean) => void;
   onDelete: (path: string, type: 'file' | 'folder', isNotebook: boolean) => void;
   onCopy: (path: string) => void;
+  onCopyPath: (path: string) => void;
   onPaste: (targetPath: string) => void;
   onMove: (source: string, target: string) => void;
   onNotebookSettings: (notebookName: string) => void;
@@ -212,6 +214,7 @@ export default function FileTree({
   onRename,
   onDelete,
   onCopy,
+  onCopyPath,
   onPaste,
   onMove,
   onNotebookSettings,
@@ -378,7 +381,7 @@ export default function FileTree({
 
           {menuNode && !isNotebook && (
             <>
-              <Divider />
+              {isFolder && <Divider />}
               <MenuItem onClick={() => { onCopy(menuNode.id); closeMenu(); }}>
                 <ListItemIcon><CopyIcon fontSize="small" /></ListItemIcon>
                 <ListItemText>Copy</ListItemText>
@@ -391,6 +394,16 @@ export default function FileTree({
               <ListItemIcon><PasteIcon fontSize="small" /></ListItemIcon>
               <ListItemText>Paste</ListItemText>
             </MenuItem>
+          )}
+
+          {menuNode?.type === 'file' && (
+            <>
+              <Divider />
+              <MenuItem onClick={() => { onCopyPath(menuNode.id); closeMenu(); }}>
+                <ListItemIcon><CopyPathIcon fontSize="small" /></ListItemIcon>
+                <ListItemText>Copy Full Path</ListItemText>
+              </MenuItem>
+            </>
           )}
 
           {menuNode && (
