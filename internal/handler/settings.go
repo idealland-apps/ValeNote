@@ -11,17 +11,23 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/idealland-apps/valenote/internal/model"
+	"github.com/idealland-apps/valenote/internal/service"
 	"gorm.io/gorm"
 )
 
 type SettingsHandler struct {
-	db          *gorm.DB
-	webDistPath string
-	dataPath    string
+	db             *gorm.DB
+	webDistPath    string
+	dataPath       string
+	versionService *service.VersionService
 }
 
 func NewSettingsHandler(db *gorm.DB, webDistPath string, dataPath string) *SettingsHandler {
 	return &SettingsHandler{db: db, webDistPath: webDistPath, dataPath: dataPath}
+}
+
+func (h *SettingsHandler) SetVersionService(versionService *service.VersionService) {
+	h.versionService = versionService
 }
 
 type SystemSettings struct {
@@ -89,8 +95,13 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 		req.Timezone = "UTC"
 	}
 
-	h.upsertSetting("version_retention_days", strconv.Itoa(req.VersionRetentionDays))
-	h.upsertSetting("version_max_count", strconv.Itoa(req.VersionMaxCount))
+	prevDays := h.getSettingValue("version_retention_days")
+	prevCount := h.getSettingValue("version_max_count")
+	newDays := strconv.Itoa(req.VersionRetentionDays)
+	newCount := strconv.Itoa(req.VersionMaxCount)
+
+	h.upsertSetting("version_retention_days", newDays)
+	h.upsertSetting("version_max_count", newCount)
 	h.upsertSetting("site_name", req.SiteName)
 	showPoweredBy := "false"
 	if req.ShowPoweredBy {
@@ -99,7 +110,19 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 	h.upsertSetting("show_powered_by", showPoweredBy)
 	h.upsertSetting("timezone", req.Timezone)
 
+	if h.versionService != nil && (prevDays != newDays || prevCount != newCount) {
+		go h.versionService.CleanupAllVersions()
+	}
+
 	c.JSON(http.StatusOK, req)
+}
+
+func (h *SettingsHandler) getSettingValue(key string) string {
+	var s model.Setting
+	if err := h.db.Where("key = ?", key).First(&s).Error; err == nil {
+		return s.Value
+	}
+	return ""
 }
 
 func (h *SettingsHandler) upsertSetting(key, value string) {

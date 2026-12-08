@@ -6,17 +6,61 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/idealland-apps/valenote/internal/config"
 )
 
+const (
+	exportFilePrefix  = "valenote-export-"
+	exportFileSuffix  = ".zip"
+	staleExportMaxAge = time.Hour
+)
+
 type ExportService struct {
-	cfg *config.Config
+	cfg     *config.Config
+	tempDir string
 }
 
 func NewExportService(cfg *config.Config) *ExportService {
-	return &ExportService{cfg: cfg}
+	return &ExportService{cfg: cfg, tempDir: os.TempDir()}
+}
+
+// CleanupStaleExports removes leftover export zip files older than staleExportMaxAge.
+func (s *ExportService) CleanupStaleExports() error {
+	return s.cleanupStaleExports(staleExportMaxAge)
+}
+
+func (s *ExportService) cleanupStaleExports(maxAge time.Duration) error {
+	dir := s.tempDir
+	if dir == "" {
+		dir = os.TempDir()
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	cutoff := time.Now().Add(-maxAge)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasPrefix(name, exportFilePrefix) || !strings.HasSuffix(name, exportFileSuffix) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
+	return nil
 }
 
 type Manifest struct {
@@ -26,9 +70,16 @@ type Manifest struct {
 }
 
 func (s *ExportService) Export() (string, error) {
+	_ = s.CleanupStaleExports()
+
+	dir := s.tempDir
+	if dir == "" {
+		dir = os.TempDir()
+	}
+
 	timestamp := time.Now().UnixMilli()
-	filename := "valenote-export-" + time.Now().Format("2006-01-02-150405") + ".zip"
-	tmpPath := filepath.Join(os.TempDir(), filename)
+	filename := exportFilePrefix + time.Now().Format("2006-01-02-150405") + exportFileSuffix
+	tmpPath := filepath.Join(dir, filename)
 
 	zipFile, err := os.Create(tmpPath)
 	if err != nil {

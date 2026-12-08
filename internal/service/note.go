@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -29,9 +27,10 @@ var (
 )
 
 type NoteService struct {
-	db     *gorm.DB
-	cfg    *config.Config
-	search *SearchService
+	db      *gorm.DB
+	cfg     *config.Config
+	search  *SearchService
+	version *VersionService
 }
 
 func NewNoteService(db *gorm.DB, cfg *config.Config) *NoteService {
@@ -41,6 +40,11 @@ func NewNoteService(db *gorm.DB, cfg *config.Config) *NoteService {
 // SetSearchService binds the shared cache before the server starts serving requests.
 func (s *NoteService) SetSearchService(search *SearchService) {
 	s.search = search
+}
+
+// SetVersionService binds the shared version service for retention cleanup.
+func (s *NoteService) SetVersionService(version *VersionService) {
+	s.version = version
 }
 
 func (s *NoteService) invalidateSearchPaths(paths ...string) {
@@ -201,9 +205,22 @@ func (s *NoteService) DeleteNotebook(name string) error {
 	if err := os.RemoveAll(notebookPath); err != nil && !os.IsNotExist(err) {
 		return err
 	}
+	s.deleteVersionDirRecursive(name)
 	s.invalidateSearchPaths(name)
 
-	return s.db.Delete(&notebook).Error
+	return s.deleteNotebookRecords(&notebook)
+}
+
+func (s *NoteService) deleteNotebookRecords(notebook *model.Notebook) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("notebook_id = ?", notebook.ID).Delete(&model.AgentNotebookPermission{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("notebook_id = ? OR path LIKE ?", notebook.ID, notebook.Name+"/%").Delete(&model.NoteMetadata{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(notebook).Error
+	})
 }
 
 func (s *NoteService) ListNotes(notebook string, recursive bool) ([]Note, error) {
@@ -507,7 +524,12 @@ func (s *NoteService) SaveVersion(path string, content []byte, userID int64, age
 		return err
 	}
 
-	s.cleanupOldVersions(path)
+	if s.version != nil {
+		_ = s.version.CleanupOldVersions(path)
+		s.version.TryScheduleFullCleanup()
+	} else {
+		_ = NewVersionService(s.db, s.cfg).CleanupOldVersions(path)
+	}
 	return nil
 }
 
@@ -530,7 +552,11 @@ func (s *NoteService) moveVersionDir(oldPath, newPath string) error {
 		return err
 	}
 
-	return os.Rename(oldVersionDir, newVersionDir)
+	if err := os.Rename(oldVersionDir, newVersionDir); err != nil {
+		return err
+	}
+	removeEmptyParentDirs(filepath.Dir(oldVersionDir), s.cfg.Notes.VersionsPath)
+	return nil
 }
 
 func (s *NoteService) moveVersionDirRecursive(oldBasePath, newBasePath string) error {
@@ -546,7 +572,11 @@ func (s *NoteService) moveVersionDirRecursive(oldBasePath, newBasePath string) e
 		return err
 	}
 
-	return os.Rename(oldVersionBase, newVersionBase)
+	if err := os.Rename(oldVersionBase, newVersionBase); err != nil {
+		return err
+	}
+	removeEmptyParentDirs(filepath.Dir(oldVersionBase), s.cfg.Notes.VersionsPath)
+	return nil
 }
 
 func (s *NoteService) getAttachmentDir(notePath string) string {
@@ -571,7 +601,14 @@ func (s *NoteService) moveAttachmentDir(oldPath, newPath string) error {
 		return err
 	}
 
-	return os.Rename(oldAttachDir, newAttachDir)
+	if err := os.Rename(oldAttachDir, newAttachDir); err != nil {
+		return err
+	}
+	parentDir := filepath.Dir(oldAttachDir)
+	if filepath.Base(parentDir) == "attachments" && isStrictSubpath(parentDir, s.cfg.Notes.RootPath) {
+		removeIfEmptyDir(parentDir)
+	}
+	return nil
 }
 
 func (s *NoteService) moveAttachmentDirRecursive(oldBasePath, newBasePath string) error {
@@ -602,7 +639,11 @@ func (s *NoteService) moveAttachmentDirRecursive(oldBasePath, newBasePath string
 
 func (s *NoteService) deleteAttachmentDir(notePath string) {
 	attachDir := s.getAttachmentDir(notePath)
-	os.RemoveAll(attachDir)
+	_ = os.RemoveAll(attachDir)
+	parentDir := filepath.Dir(attachDir)
+	if filepath.Base(parentDir) == "attachments" && isStrictSubpath(parentDir, s.cfg.Notes.RootPath) {
+		removeIfEmptyDir(parentDir)
+	}
 }
 
 func (s *NoteService) deleteAttachmentDirRecursive(folderPath string) {
@@ -622,75 +663,14 @@ func (s *NoteService) deleteAttachmentDirRecursive(folderPath string) {
 
 func (s *NoteService) deleteVersionDir(notePath string) {
 	versionDir := s.getVersionDir(notePath)
-	os.RemoveAll(versionDir)
+	_ = os.RemoveAll(versionDir)
+	removeEmptyParentDirs(filepath.Dir(versionDir), s.cfg.Notes.VersionsPath)
 }
 
 func (s *NoteService) deleteVersionDirRecursive(folderPath string) {
 	versionBase := filepath.Join(s.cfg.Notes.VersionsPath, folderPath)
-	os.RemoveAll(versionBase)
-}
-
-func (s *NoteService) cleanupOldVersions(notePath string) {
-	retentionDays := 30
-	maxCount := 100
-
-	var daysSetting model.Setting
-	if err := s.db.Where("key = ?", "version_retention_days").First(&daysSetting).Error; err == nil {
-		if v, err := strconv.Atoi(daysSetting.Value); err == nil {
-			retentionDays = v
-		}
-	}
-
-	var countSetting model.Setting
-	if err := s.db.Where("key = ?", "version_max_count").First(&countSetting).Error; err == nil {
-		if v, err := strconv.Atoi(countSetting.Value); err == nil {
-			maxCount = v
-		}
-	}
-
-	versionDir := s.getVersionDir(notePath)
-	entries, err := os.ReadDir(versionDir)
-	if err != nil {
-		return
-	}
-
-	type versionFile struct {
-		name      string
-		createdAt int64
-	}
-
-	var versions []versionFile
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-		createdAt, err := s.parseVersionFilename(entry.Name())
-		if err != nil {
-			continue
-		}
-		versions = append(versions, versionFile{name: entry.Name(), createdAt: createdAt})
-	}
-
-	sort.Slice(versions, func(i, j int) bool {
-		return versions[i].createdAt > versions[j].createdAt
-	})
-
-	cutoffTime := time.Now().AddDate(0, 0, -retentionDays).UnixMilli()
-
-	for i, v := range versions {
-		if i >= maxCount || v.createdAt < cutoffTime {
-			os.Remove(filepath.Join(versionDir, v.name))
-		}
-	}
-}
-
-func (s *NoteService) parseVersionFilename(filename string) (int64, error) {
-	base := strings.TrimSuffix(filename, ".md")
-	parts := strings.Split(base, "-")
-	if len(parts) < 2 {
-		return 0, os.ErrInvalid
-	}
-	return strconv.ParseInt(parts[0], 10, 64)
+	_ = os.RemoveAll(versionBase)
+	removeEmptyParentDirs(filepath.Dir(versionBase), s.cfg.Notes.VersionsPath)
 }
 
 func (s *NoteService) buildNoteContent(title, content string, tags []string) string {
@@ -946,6 +926,10 @@ func (s *NoteService) ListFiles(notebook string, includeFolders bool) ([]FileIte
 	}
 
 	var items []FileItem
+	var existingNotes map[string]struct{}
+	if notebook == "" {
+		existingNotes = make(map[string]struct{})
+	}
 	err := filepath.Walk(basePath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
@@ -967,6 +951,9 @@ func (s *NoteService) ListFiles(notebook string, includeFolders bool) ([]FileIte
 				})
 			}
 		} else {
+			if existingNotes != nil && strings.HasSuffix(path, ".md") {
+				existingNotes[relPath] = struct{}{}
+			}
 			items = append(items, FileItem{
 				Path:      relPath,
 				Name:      info.Name(),
@@ -979,7 +966,37 @@ func (s *NoteService) ListFiles(notebook string, includeFolders bool) ([]FileIte
 		return nil
 	})
 
+	if err == nil && existingNotes != nil {
+		s.pruneStaleMetadata(existingNotes)
+	}
+
 	return items, err
+}
+
+func (s *NoteService) pruneStaleMetadata(existingNotes map[string]struct{}) {
+	var rows []struct {
+		ID   int64
+		Path string
+	}
+	if err := s.db.Model(&model.NoteMetadata{}).Select("id", "path").Find(&rows).Error; err != nil {
+		return
+	}
+
+	var staleIDs []int64
+	for _, row := range rows {
+		if _, exists := existingNotes[row.Path]; !exists {
+			staleIDs = append(staleIDs, row.ID)
+		}
+	}
+
+	const batchSize = 500
+	for start := 0; start < len(staleIDs); start += batchSize {
+		end := start + batchSize
+		if end > len(staleIDs) {
+			end = len(staleIDs)
+		}
+		s.db.Where("id IN ?", staleIDs[start:end]).Delete(&model.NoteMetadata{})
+	}
 }
 
 func (s *NoteService) syncNotebooks() {
@@ -1011,7 +1028,8 @@ func (s *NoteService) syncNotebooks() {
 	s.db.Find(&dbNotebooks)
 	for _, nb := range dbNotebooks {
 		if !fsNotebooks[nb.Name] {
-			s.db.Delete(&nb)
+			_ = s.deleteNotebookRecords(&nb)
+			s.deleteVersionDirRecursive(nb.Name)
 		}
 	}
 }
@@ -1072,5 +1090,14 @@ func (s *NoteService) SyncFromFilesystem() error {
 		}
 	}
 
+	// Step 4: Remove orphaned agent notebook permissions
+	s.cleanupOrphanedPermissions()
+
 	return nil
+}
+
+func (s *NoteService) cleanupOrphanedPermissions() {
+	s.db.Where(
+		"notebook_id NOT IN (SELECT id FROM notebooks) OR agent_id NOT IN (SELECT id FROM agents)",
+	).Delete(&model.AgentNotebookPermission{})
 }

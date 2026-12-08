@@ -125,7 +125,17 @@ func (s *UserService) DeleteUser(id int64) error {
 		}
 	}
 
-	return s.db.Delete(&user).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", id).Delete(&model.UserSetting{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&user).Error
+	})
+}
+
+// CleanupOrphanedSettings removes user_settings rows whose user no longer exists.
+func (s *UserService) CleanupOrphanedSettings() error {
+	return s.db.Where("user_id NOT IN (SELECT id FROM users)").Delete(&model.UserSetting{}).Error
 }
 
 func (s *UserService) checkLastAdmin(excludeID int64) error {

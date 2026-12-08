@@ -37,22 +37,38 @@ func main() {
 
 	authService := service.NewAuthService(db, cfg)
 	noteService := service.NewNoteService(db, cfg)
-
-	// Sync filesystem with database on startup
-	if err := noteService.SyncFromFilesystem(); err != nil {
-		log.Printf("Warning: Initial filesystem sync failed: %v", err)
-	}
 	attachmentService := service.NewAttachmentService(cfg)
 	versionService := service.NewVersionService(db, cfg)
+	noteService.SetVersionService(versionService)
 	exportService := service.NewExportService(cfg)
 	searchService := service.NewSearchService(db, cfg)
 	noteService.SetSearchService(searchService)
 	publicService := service.NewPublicService(db, cfg, noteService)
 	linkService := service.NewLinkService(db, noteService)
 	remoteSyncService := service.NewRemoteSyncService(db, cfg)
-	remoteSyncService.StartScheduler()
 	agentService := service.NewAgentService(db)
 	userService := service.NewUserService(db)
+
+	// Startup reconciliation and opportunistic housekeeping (no extra background tickers)
+	if err := noteService.SyncFromFilesystem(); err != nil {
+		log.Printf("Warning: Initial filesystem sync failed: %v", err)
+	}
+	if err := versionService.CleanupAllVersions(); err != nil {
+		log.Printf("Warning: Initial version history cleanup failed: %v", err)
+	}
+	if err := remoteSyncService.CleanupOrphanedData(); err != nil {
+		log.Printf("Warning: Initial remote sync cleanup failed: %v", err)
+	}
+	if err := userService.CleanupOrphanedSettings(); err != nil {
+		log.Printf("Warning: Initial user settings cleanup failed: %v", err)
+	}
+	if err := exportService.CleanupStaleExports(); err != nil {
+		log.Printf("Warning: Initial stale export cleanup failed: %v", err)
+	}
+	if err := model.CompactDBIfNeeded(db); err != nil {
+		log.Printf("Warning: Database compaction check failed: %v", err)
+	}
+	remoteSyncService.StartScheduler()
 
 	webDistPath := filepath.Join("web", "dist")
 
@@ -70,6 +86,7 @@ func main() {
 	tagHandler := handler.NewTagHandler(searchService)
 	agentHandler := handler.NewAgentHandler(agentService)
 	settingsHandler := handler.NewSettingsHandler(db, webDistPath, cfg.DataPath)
+	settingsHandler.SetVersionService(versionService)
 	userHandler := handler.NewUserHandler(userService, authService)
 	agentAPIHandler := handler.NewAgentAPIHandler(noteService, searchService, agentService)
 

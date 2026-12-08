@@ -276,5 +276,44 @@ func (s *AttachmentService) Delete(notePath, filename string) error {
 		return ErrNotFound
 	}
 
-	return os.Remove(fullPath)
+	if err := os.Remove(fullPath); err != nil {
+		return err
+	}
+
+	removeEmptyAttachmentDirs(attachDir, rootPath)
+	return nil
+}
+
+// removeEmptyAttachmentDirs removes the note attachment directory if empty,
+// and then removes its parent "attachments" directory if empty, without
+// touching any user notebook or note folder above it.
+func removeEmptyAttachmentDirs(attachDir, rootPath string) {
+	cleanRoot := filepath.Clean(rootPath)
+	cleanAttachDir := filepath.Clean(attachDir)
+	if !isStrictSubpath(cleanAttachDir, cleanRoot) {
+		return
+	}
+
+	if removeIfEmptyDir(cleanAttachDir) {
+		parentDir := filepath.Dir(cleanAttachDir)
+		if filepath.Base(parentDir) == "attachments" && isStrictSubpath(parentDir, cleanRoot) {
+			removeIfEmptyDir(parentDir)
+		}
+	}
+}
+
+func isStrictSubpath(target, root string) bool {
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == "." || rel == "" {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func removeIfEmptyDir(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) > 0 {
+		return false
+	}
+	return os.Remove(dir) == nil
 }

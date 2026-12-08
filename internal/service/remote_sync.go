@@ -29,6 +29,8 @@ var (
 	ErrConnectionFailed = errors.New("connection failed")
 )
 
+const maxSyncHistoryPerStorage = 100
+
 type StorageAdapter interface {
 	Upload(ctx context.Context, localPath, remotePath string) error
 	Delete(ctx context.Context, remotePath string) error
@@ -172,8 +174,15 @@ func (s *RemoteSyncService) UpdateStorage(id int64, req *StorageUpdateRequest) e
 }
 
 func (s *RemoteSyncService) DeleteStorage(id int64) error {
-	s.db.Where("storage_id = ?", id).Delete(&model.SyncState{})
-	return s.db.Delete(&model.RemoteStorage{}, id).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("storage_id = ?", id).Delete(&model.SyncState{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("storage_id = ?", id).Delete(&model.SyncHistory{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&model.RemoteStorage{}, id).Error
+	})
 }
 
 func (s *RemoteSyncService) TestConnection(id int64) error {
@@ -267,6 +276,10 @@ func (s *RemoteSyncService) Sync(id int64) error {
 			s.deleteSyncState(id, path)
 			filesDeleted++
 		}
+	} else {
+		for _, path := range toDelete {
+			s.deleteSyncState(id, path)
+		}
 	}
 
 	s.updateSyncStatus(storage, "success", "")
@@ -281,6 +294,42 @@ func (s *RemoteSyncService) saveSyncHistory(history *model.SyncHistory, status, 
 	history.FilesDeleted = deleted
 	history.FinishedAt = time.Now().UnixMilli()
 	s.db.Create(history)
+	s.pruneSyncHistory(history.StorageID)
+}
+
+func (s *RemoteSyncService) pruneSyncHistory(storageID int64) {
+	var recentIDs []int64
+	if err := s.db.Model(&model.SyncHistory{}).
+		Where("storage_id = ?", storageID).
+		Order("started_at DESC, id DESC").
+		Limit(maxSyncHistoryPerStorage+1).
+		Pluck("id", &recentIDs).Error; err != nil || len(recentIDs) <= maxSyncHistoryPerStorage {
+		return
+	}
+
+	keepIDs := recentIDs[:maxSyncHistoryPerStorage]
+	s.db.Where("storage_id = ? AND id NOT IN ?", storageID, keepIDs).Delete(&model.SyncHistory{})
+}
+
+// CleanupOrphanedData removes sync states/histories belonging to deleted
+// storages and trims existing sync history tables to maxSyncHistoryPerStorage.
+func (s *RemoteSyncService) CleanupOrphanedData() error {
+	if err := s.db.Where("storage_id NOT IN (SELECT id FROM remote_storages)").Delete(&model.SyncState{}).Error; err != nil {
+		return err
+	}
+	if err := s.db.Where("storage_id NOT IN (SELECT id FROM remote_storages)").Delete(&model.SyncHistory{}).Error; err != nil {
+		return err
+	}
+
+	var storageIDs []int64
+	if err := s.db.Model(&model.RemoteStorage{}).Pluck("id", &storageIDs).Error; err != nil {
+		return err
+	}
+
+	for _, id := range storageIDs {
+		s.pruneSyncHistory(id)
+	}
+	return nil
 }
 
 func (s *RemoteSyncService) GetSyncHistory(storageID int64, limit int) ([]model.SyncHistory, error) {

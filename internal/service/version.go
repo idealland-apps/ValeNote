@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/idealland-apps/valenote/internal/config"
@@ -14,9 +16,14 @@ import (
 	"gorm.io/gorm"
 )
 
+const versionFullCleanupInterval = 24 * time.Hour
+
 type VersionService struct {
-	db  *gorm.DB
-	cfg *config.Config
+	db              *gorm.DB
+	cfg             *config.Config
+	cleanupMu       sync.Mutex
+	cleanupRunning  atomic.Bool
+	lastFullCleanup atomic.Int64
 }
 
 func NewVersionService(db *gorm.DB, cfg *config.Config) *VersionService {
@@ -207,24 +214,33 @@ func (s *VersionService) RestoreVersion(notePath, versionID string, userID int64
 }
 
 func (s *VersionService) CleanupOldVersions(notePath string) error {
+	retentionDays, maxCount := s.getRetentionPolicy()
+	versionDir := s.getVersionDir(notePath)
+	return s.cleanupVersionDir(versionDir, retentionDays, maxCount)
+}
+
+func (s *VersionService) getRetentionPolicy() (int, int) {
 	retentionDays := 30
 	maxCount := 100
 
 	var daysSetting model.Setting
 	if err := s.db.Where("key = ?", "version_retention_days").First(&daysSetting).Error; err == nil {
-		if v, err := strconv.Atoi(daysSetting.Value); err == nil {
+		if v, err := strconv.Atoi(daysSetting.Value); err == nil && v >= 1 {
 			retentionDays = v
 		}
 	}
 
 	var countSetting model.Setting
 	if err := s.db.Where("key = ?", "version_max_count").First(&countSetting).Error; err == nil {
-		if v, err := strconv.Atoi(countSetting.Value); err == nil {
+		if v, err := strconv.Atoi(countSetting.Value); err == nil && v >= 1 {
 			maxCount = v
 		}
 	}
 
-	versionDir := s.getVersionDir(notePath)
+	return retentionDays, maxCount
+}
+
+func (s *VersionService) cleanupVersionDir(versionDir string, retentionDays, maxCount int) error {
 	entries, err := os.ReadDir(versionDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -262,12 +278,125 @@ func (s *VersionService) CleanupOldVersions(notePath string) error {
 		}
 	}
 
-	remaining, _ := os.ReadDir(versionDir)
-	if len(remaining) == 0 {
-		os.Remove(versionDir)
+	removeEmptyParentDirs(versionDir, s.cfg.Notes.VersionsPath)
+	return nil
+}
+
+// CleanupAllVersions enforces version retention across all notes, removes
+// version files belonging to notes that no longer exist on disk, and prunes
+// empty directories under VersionsPath.
+func (s *VersionService) CleanupAllVersions() error {
+	s.cleanupMu.Lock()
+	defer s.cleanupMu.Unlock()
+
+	if _, err := os.Stat(s.cfg.Notes.RootPath); err != nil {
+		return err
 	}
 
+	validDirs := make(map[string]struct{})
+	if err := filepath.Walk(s.cfg.Notes.RootPath, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".md") {
+			return nil
+		}
+		relPath, err := filepath.Rel(s.cfg.Notes.RootPath, path)
+		if err != nil {
+			return nil
+		}
+		validDirs[filepath.Clean(s.getVersionDir(relPath))] = struct{}{}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	versionsRoot := filepath.Clean(s.cfg.Notes.VersionsPath)
+	if _, err := os.Stat(versionsRoot); os.IsNotExist(err) {
+		s.lastFullCleanup.Store(time.Now().UnixMilli())
+		return nil
+	}
+
+	retentionDays, maxCount := s.getRetentionPolicy()
+	versionDirs := make(map[string]struct{})
+	var allSubdirs []string
+
+	if err := filepath.Walk(versionsRoot, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		cleanPath := filepath.Clean(path)
+		if info.IsDir() {
+			if cleanPath != versionsRoot {
+				allSubdirs = append(allSubdirs, cleanPath)
+			}
+			return nil
+		}
+		if strings.HasSuffix(info.Name(), ".md") {
+			versionDirs[filepath.Clean(filepath.Dir(cleanPath))] = struct{}{}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	for dir := range versionDirs {
+		if _, exists := validDirs[dir]; !exists {
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				continue
+			}
+			for _, entry := range entries {
+				if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+					continue
+				}
+				if _, _, _, _, err := s.parseVersionFile(entry.Name()); err == nil {
+					_ = os.Remove(filepath.Join(dir, entry.Name()))
+				}
+			}
+			continue
+		}
+		_ = s.cleanupVersionDir(dir, retentionDays, maxCount)
+	}
+
+	sort.Slice(allSubdirs, func(i, j int) bool {
+		return len(allSubdirs[i]) > len(allSubdirs[j])
+	})
+	for _, dir := range allSubdirs {
+		if isStrictSubpath(dir, versionsRoot) {
+			removeIfEmptyDir(dir)
+		}
+	}
+
+	s.lastFullCleanup.Store(time.Now().UnixMilli())
 	return nil
+}
+
+// TryScheduleFullCleanup triggers an asynchronous CleanupAllVersions at most
+// once per versionFullCleanupInterval without introducing a background ticker.
+func (s *VersionService) TryScheduleFullCleanup() {
+	last := s.lastFullCleanup.Load()
+	if last > 0 && time.Since(time.UnixMilli(last)) < versionFullCleanupInterval {
+		return
+	}
+	if !s.cleanupRunning.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer s.cleanupRunning.Store(false)
+		_ = s.CleanupAllVersions()
+	}()
+}
+
+func removeEmptyParentDirs(startDir, stopDir string) {
+	cleanStop := filepath.Clean(stopDir)
+	dir := filepath.Clean(startDir)
+	for isStrictSubpath(dir, cleanStop) {
+		if !removeIfEmptyDir(dir) {
+			return
+		}
+		dir = filepath.Dir(dir)
+	}
 }
 
 func (s *VersionService) MoveVersionDir(oldPath, newPath string) error {

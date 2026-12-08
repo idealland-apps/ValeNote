@@ -48,6 +48,26 @@ func InitDB(cfg *config.Config) (*gorm.DB, error) {
 	return db, nil
 }
 
+// CompactDBIfNeeded runs VACUUM when SQLite has accumulated significant
+// free pages (at least 100 free pages and >= 20% of total pages).
+// Intended to be called during startup before serving traffic.
+func CompactDBIfNeeded(db *gorm.DB) error {
+	var pageCount int64
+	if err := db.Raw("PRAGMA page_count").Scan(&pageCount).Error; err != nil || pageCount == 0 {
+		return err
+	}
+
+	var freelistCount int64
+	if err := db.Raw("PRAGMA freelist_count").Scan(&freelistCount).Error; err != nil {
+		return err
+	}
+
+	if freelistCount >= 100 && freelistCount*5 >= pageCount {
+		return db.Exec("VACUUM").Error
+	}
+	return nil
+}
+
 func initDefaultSettings(db *gorm.DB) {
 	defaults := map[string]string{
 		"public_base_path":        "/public",
